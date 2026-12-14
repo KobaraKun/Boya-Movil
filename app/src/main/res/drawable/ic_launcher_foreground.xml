@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- cápsula tipo isla -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M30,44h48a10,10 0,0 1,10 10v0a10,10 0,0 1,-10 10H30a10,10 0,0 1,-10 -10v0a10,10 0,0 1,10 -10z" />
+    <!-- punto de aviso -->
+    <path
+        android:fillColor="#8B5CF6"
+        android:pathData="M34,54m-6,0a6,6 0,1 1,12 0a6,6 0,1 1,-12 0" />
+</vector>

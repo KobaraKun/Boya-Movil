@@ -1,0 +1,45 @@
+# Boya Móvil
+
+App de Android que manda los avisos del móvil a la isla de **Boya** (en tu PC), por tu Wi-Fi y cifrados (AES-256-GCM). No usa internet ni ningún servidor intermedio.
+
+> Aviso honesto: este proyecto está escrito pero **no se ha podido compilar ni probar en un móvil** donde se creó. El protocolo y el cifrado sí están probados contra el receptor de Boya (con un cliente Java equivalente). Si la compilación de GitHub da algún error la primera vez, pásaselo a Claude tal cual.
+
+**Versión 1.0.1:** añade la compilación automática en GitHub y la firma con tu clave.
+
+## Compilar y publicar con GitHub (sin Android Studio)
+GitHub compila la app por ti y publica el APK. Solo se hace una vez; después, cada cambio se compila solo.
+
+1. **Repositorio.** En GitHub crea un repositorio **público** (por ejemplo `boya-movil`). Tiene que ser público para que el QR de descarga y el actualizador puedan bajar el APK.
+2. **Subir el proyecto.** En el repositorio: *Add file → Upload files*, arrastra **el contenido** de esta carpeta (no la carpeta en sí) y pulsa *Commit*. Asegúrate de que se sube la carpeta oculta `.github` (si el navegador no la deja, arrastra la carpeta `.github` por separado o usa GitHub Desktop).
+3. **Firma (recomendado).** En *Settings → Secrets and variables → Actions → New repository secret* crea los 4 secrets del archivo `FIRMA-BoyaMovil-PRIVADO.txt` que te pasó Claude: `BOYA_KEYSTORE_B64`, `BOYA_KEYSTORE_PASS`, `BOYA_KEY_ALIAS`, `BOYA_KEY_PASS`. Sin ellos compila igualmente, pero con una firma temporal y la app no se podrá actualizar encima más adelante. Guarda ese archivo en un sitio seguro y **no lo subas al repositorio**.
+4. **Compilar.** Pestaña **Actions** → «Compilar Boya Móvil» → *Run workflow* (también se ejecuta solo cada vez que subes cambios). Tarda unos 5 minutos. Si sale en verde, en *Releases* aparece `Boya Móvil 1.0.1` con **BoyaMovil.apk**.
+5. Si sale en rojo, abre la ejecución, copia el error y pásaselo a Claude.
+
+Cada versión nueva debe subir `versionCode` (y `versionName`) en `app/build.gradle.kts`; la etiqueta de la release es `v<versionCode>`.
+
+## Instalar
+- En Boya → Ajustes → Boya Móvil escribe tu repositorio (`usuario/boya-movil`) y pulsa **QR para descargar Boya Móvil**. Escanéalo con la cámara del móvil y se baja el APK. Android pedirá permitir instalar desde el navegador.
+- También vale copiar el APK al móvil y abrirlo.
+
+## Vincular con Boya
+1. En el PC, con Boya abierto: pestaña **Móvil → Vincular… → Vincular móvil**. Sale un QR.
+2. En el móvil: abre Boya Móvil → **Escanear QR de Boya** (o con la cámara normal: se abrirá la app con el código y pulsas «Vincular»). Si no puedes escanear, **Copiar código** en Boya y pégalo en la app.
+3. Móvil y PC deben estar en la **misma red Wi-Fi**. La primera vez Windows puede preguntar por el cortafuegos: acepta en **Redes privadas**.
+4. En la app: **Abrir acceso a notificaciones** y activa Boya Móvil. En Android 13+ con apps de fuera de Google Play puede hacer falta antes: Ajustes → Aplicaciones → Boya Móvil → ⋮ → **Permitir ajustes restringidos**.
+5. Pon la app en **Sin restricciones** de batería (botón en la app); si no, el móvil la duerme y dejan de llegar avisos.
+6. Prueba con **Enviar aviso de prueba**.
+
+## Actualizar
+- En la propia app, sección **Actualizaciones**, escribe el repositorio, **Buscar actualización** y **Descargar e instalar**. Solo descarga desde `github.com/<tu repositorio>/releases/download/…`.
+
+## Qué se envía y qué no
+- Se envía: título y texto de cada aviso, nombre de la app. Filtro por apps en la sección «Qué apps se envían».
+- No se envía: avisos marcados como privados, de música/progreso/servicios, avisos fijos (se pueden activar), resúmenes de grupo ni avisos repetidos idénticos.
+- Si el PC no responde, se reintenta durante 4 minutos y luego se descarta.
+
+## Seguridad
+- Todo va cifrado con una clave de 32 bytes que solo existe en el QR de vincular. Sin la clave, el PC rechaza cualquier petición. Cada aviso lleva fecha e identificador únicos (no se pueden repetir).
+- La app solo acepta vincular con direcciones de red local (192.168.x.x, 10.x.x.x, 172.16–31.x.x).
+- El QR de vincular contiene la clave: no lo enseñes ni lo compartas. Boya lo oculta solo a los 2 minutos o al vincular. «Desvincular» en Boya cambia la clave.
+- La app no tiene copia de seguridad de Android (`allowBackup=false`), así que la clave no sale del móvil.
+- Si cambia la IP de tu PC (el router se la reasigna), vuelve a escanear el QR. Para evitarlo, reserva una IP fija para el PC en tu router.

@@ -35,6 +35,10 @@ android {
             signingConfig = signingConfigs.findByName("boya") ?: signingConfigs.getByName("debug")
         }
     }
+    lint {
+        // Falso aviso: la app usa ComponentActivity, no fragmentos.
+        disable += "InvalidFragmentVersionForActivityResult"
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

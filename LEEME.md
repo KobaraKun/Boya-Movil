@@ -4,6 +4,7 @@ App de Android que manda los avisos del móvil a la isla de **Boya** (en tu PC),
 
 > Aviso honesto: este proyecto está escrito pero **no se ha podido compilar ni probar en un móvil** donde se creó. El protocolo y el cifrado sí están probados contra el receptor de Boya (con un cliente Java equivalente). Si la compilación de GitHub da algún error la primera vez, pásaselo a Claude tal cual.
 
+**Versión 1.1.0** (necesita Boya 0.8 o superior en el PC): batería del móvil en la isla, «hacer sonar el móvil», descartar y responder avisos desde la isla, y enviar textos o enlaces en los dos sentidos.
 **Versión 1.0.1:** añade la compilación automática en GitHub y la firma con tu clave.
 
 ## Compilar y publicar con GitHub (sin Android Studio)
@@ -31,6 +32,15 @@ Cada versión nueva debe subir `versionCode` (y `versionName`) en `app/build.gra
 
 ## Actualizar
 - En la propia app, sección **Actualizaciones**, escribe el repositorio, **Buscar actualización** y **Descargar e instalar**. Solo descarga desde `github.com/<tu repositorio>/releases/download/…`.
+
+## Funciones con el PC (versión 1.1)
+- **Batería**: Boya muestra el porcentaje y si está cargando en la pestaña Móvil.
+- **Hacer sonar**: desde Boya, el móvil suena como una alarma a todo volumen hasta que lo pares (en la notificación, en la app o desde Boya). Se para solo a los 60 s.
+- **Avisos**: en la pestaña Móvil de Boya salen los últimos avisos con ✕ (descartarlo en el móvil) y ↩ (responder, si la app lo permite: WhatsApp, Telegram, SMS…). La respuesta sale desde la propia app, así que no hace falta desbloquear el móvil.
+- **Texto móvil → PC**: en cualquier app, Compartir → «Boya (enviar al PC)». Llega copiado al portapapeles del PC.
+- **Texto PC → móvil**: escríbelo en Boya (pestaña Móvil). Se copia al portapapeles y sale como aviso; si es un enlace, al tocarlo se abre.
+- Se puede apagar todo esto con «Permitir órdenes de Boya» en la app.
+- Limitación: las órdenes del PC llegan con una conexión que la app mantiene abierta. Si el móvil está en reposo profundo o Android duerme la app, pueden tardar o no llegar (por eso conviene «Sin restricciones» de batería).
 
 ## Qué se envía y qué no
 - Se envía: título y texto de cada aviso, nombre de la app. Filtro por apps en la sección «Qué apps se envían».

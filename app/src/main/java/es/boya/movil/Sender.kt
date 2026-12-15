@@ -7,8 +7,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
 import java.util.UUID
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -17,6 +15,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 object Status {
     var lastOk by mutableStateOf(0L)
     var error by mutableStateOf("")
+    var ringing by mutableStateOf(false)
 }
 
 /** Envía avisos cifrados a Boya. Un solo hilo; si el PC no responde reintenta unos minutos. */
@@ -34,12 +33,17 @@ object Sender {
     private val queue = ArrayDeque<Item>()          // solo se toca desde el hilo de `exec`
     private val retryPending = AtomicBoolean(false)
 
-    fun enqueue(ctx: Context, type: String, app: String = "", pkg: String = "", title: String = "", text: String = "") {
+    fun enqueue(
+        ctx: Context, type: String, app: String = "", pkg: String = "", title: String = "", text: String = "",
+        nid: String = "", reply: Boolean = false
+    ) {
         val appCtx = ctx.applicationContext
         val json = JSONObject()
             .put("id", UUID.randomUUID().toString())
             .put("type", type)
             .put("app", app).put("pkg", pkg).put("title", title).put("text", text)
+        if (nid.isNotEmpty()) json.put("nid", nid).put("reply", reply)
+        Device.fill(appCtx, json)
         exec.execute {
             queue.addLast(Item(json, System.currentTimeMillis()))
             while (queue.size > MAX_QUEUE) queue.removeFirst()
@@ -70,42 +74,22 @@ object Sender {
     /** Resultado: (código, host que respondió, nombre del PC). */
     private fun attempt(keyStr: String, hosts: List<String>, port: Int, lastHost: String, item: Item): Triple<Int, String, String> {
         val key = try { Crypto.keyBytes(keyStr) } catch (e: Exception) { Status.error = "La clave guardada no es válida. Vuelve a vincular."; return Triple(REJECTED, "", "") }
-        val ordered = if (lastHost in hosts) listOf(lastHost) + hosts.filter { it != lastHost } else hosts
         item.attempts++
-        for (h in ordered) {
-            var c: HttpURLConnection? = null
-            try {
-                item.json.put("v", 1).put("t", System.currentTimeMillis())
-                val body = Crypto.seal(key, item.json.toString(), Crypto.AAD_REQ).toByteArray(Charsets.US_ASCII)
-                c = URL("http://$h:$port/boya/v1").openConnection() as HttpURLConnection
-                c.requestMethod = "POST"
-                c.doOutput = true
-                c.connectTimeout = 2500
-                c.readTimeout = 5000
-                c.setRequestProperty("Content-Type", "text/plain")
-                c.setFixedLengthStreamingMode(body.size)
-                c.outputStream.use { it.write(body) }
-                when (val code = c.responseCode) {
-                    200 -> {
-                        val resp = c.inputStream.bufferedReader().use { it.readText() }
-                        val name = try { JSONObject(Crypto.open(key, resp, Crypto.AAD_RES)).optString("name", "") } catch (e: Exception) { "" }
-                        Status.lastOk = System.currentTimeMillis()
-                        Status.error = ""
-                        return Triple(OK, h, name)
-                    }
-                    401 -> { Status.error = "El PC no reconoce la clave. Vuelve a vincular."; return Triple(REJECTED, h, "") }
-                    400 -> {
-                        // Si ya se había intentado, lo más probable es que el aviso llegara y se perdiera la respuesta.
-                        if (item.attempts == 1) Status.error = "El PC rechazó el aviso: revisa que la hora del móvil y la del PC coincidan."
-                        return Triple(REJECTED, h, "")
-                    }
-                    else -> { /* 429, 5xx…: se reintenta */ if (code == 429) return Triple(NETWORK, h, "") }
-                }
-            } catch (e: Exception) {
-                // siguiente dirección
-            } finally {
-                c?.disconnect()
+        val r = Net.post(key, hosts, port, lastHost, item.json, 5000)
+        when (r.code) {
+            200 -> {
+                val name = r.json?.optString("name", "") ?: ""
+                Status.lastOk = System.currentTimeMillis()
+                Status.error = ""
+                return Triple(OK, r.host, name)
             }
+            401 -> { Status.error = "El PC no reconoce la clave. Vuelve a vincular."; return Triple(REJECTED, r.host, "") }
+            400 -> {
+                // Si ya se había intentado, lo más probable es que el aviso llegara y se perdiera la respuesta.
+                if (item.attempts == 1) Status.error = "El PC rechazó el aviso: revisa que la hora del móvil y la del PC coincidan."
+                return Triple(REJECTED, r.host, "")
+            }
+            429 -> return Triple(NETWORK, r.host, "")
         }
         Status.error = "No encuentro el PC en la red. ¿Está Boya abierto y los dos en el mismo Wi-Fi?"
         return Triple(NETWORK, "", "")

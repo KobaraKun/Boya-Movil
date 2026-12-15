@@ -3,6 +3,8 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Para los avisos propios de la app: «sonando» y los textos que mandes desde el PC (Android 13+) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- Para listar las aplicaciones con icono en el filtro (sin pedir QUERY_ALL_PACKAGES) -->
     <queries>
@@ -36,6 +38,22 @@
                 <data android:scheme="boya" android:host="link" />
             </intent-filter>
         </activity>
+
+        <!-- Compartir → Boya: manda un texto o enlace de cualquier app al PC -->
+        <activity
+            android:name=".ShareActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:label="Boya (enviar al PC)"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
+        <receiver android:name=".StopRingReceiver" android:exported="false" />
 
         <service
             android:name=".BoyaListener"

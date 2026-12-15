@@ -37,6 +37,11 @@ class Store(ctx: Context) {
         get() = p.getBoolean("ongoing", false)
         set(v) { p.edit().putBoolean("ongoing", v).apply() }
 
+    /** Permite que Boya mande órdenes a este móvil (sonar, descartar, responder, enviar textos). */
+    var commands: Boolean
+        get() = p.getBoolean("commands", true)
+        set(v) { p.edit().putBoolean("commands", v).apply() }
+
     var repo: String
         get() = p.getString("repo", "") ?: ""
         set(v) { p.edit().putString("repo", v).apply() }

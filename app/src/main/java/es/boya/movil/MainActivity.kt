@@ -1,6 +1,8 @@
 package es.boya.movil
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -9,6 +11,7 @@ import android.os.Looper
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -60,6 +63,8 @@ class MainActivity : ComponentActivity() {
     private var pcName by mutableStateOf("")
     private var enabled by mutableStateOf(true)
     private var ongoing by mutableStateOf(false)
+    private var commands by mutableStateOf(true)
+    private var notifOk by mutableStateOf(true)
     private var blocked by mutableStateOf<Set<String>>(emptySet())
     private var listenerOn by mutableStateOf(false)
     private var msg by mutableStateOf("")
@@ -73,6 +78,12 @@ class MainActivity : ComponentActivity() {
     private var updBusy by mutableStateOf(false)
     private var updReady by mutableStateOf(false)
     private var updInfo: Updater.Info? = null
+
+    private val notifPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { notifOk = it }
+
+    private fun askNotifPermission() {
+        if (Build.VERSION.SDK_INT >= 33) notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -103,6 +114,9 @@ class MainActivity : ComponentActivity() {
         pcName = store.pcName
         enabled = store.enabled
         ongoing = store.ongoing
+        commands = store.commands
+        notifOk = Notif.canPost(this)
+        if (store.linked && store.commands) Poller.start(applicationContext)
         blocked = store.blocked
         listenerOn = NotificationManagerCompat.getEnabledListenerPackages(this).contains(packageName)
     }
@@ -141,6 +155,7 @@ class MainActivity : ComponentActivity() {
                 store.lastHost = host
                 paste = ""
                 refresh()
+                if (!notifOk) askNotifPermission()
                 msg = "Vinculado con " + (d.name.ifEmpty { "el PC" }) + "."
             } else {
                 msg = err
@@ -300,6 +315,29 @@ class MainActivity : ComponentActivity() {
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("Enviar aviso de prueba") }
                     Text("No se envían avisos marcados como privados ni de reproductores de música (Boya ya muestra la música).", fontSize = 12.sp)
+                }
+            }
+            item {
+                Section("Desde tu PC y para tu PC") {
+                    SwitchRow("Permitir órdenes de Boya (sonar, descartar, responder, recibir textos)", commands) {
+                        commands = it; store.commands = it
+                        if (it) Poller.start(applicationContext)
+                    }
+                    if (Status.ringing) {
+                        Button(onClick = { Ring.stop(applicationContext) }, modifier = Modifier.fillMaxWidth()) { Text("Parar el sonido") }
+                    }
+                    if (!notifOk) {
+                        OutlinedButton(onClick = { askNotifPermission() }, modifier = Modifier.fillMaxWidth()) { Text("Permitir avisos de Boya Móvil") }
+                        Text("Sin este permiso no verás «sonando» ni los textos que mandes desde el PC.", fontSize = 12.sp)
+                    }
+                    Text(
+                        "Para mandar un texto o enlace al PC: en cualquier app, Compartir → «Boya (enviar al PC)». Se copia al portapapeles del PC.",
+                        fontSize = 12.sp
+                    )
+                    Text(
+                        "Las órdenes van cifradas con la clave de vinculación. Con el móvil en reposo profundo pueden tardar; pon la batería en «Sin restricciones».",
+                        fontSize = 12.sp
+                    )
                 }
             }
             item {

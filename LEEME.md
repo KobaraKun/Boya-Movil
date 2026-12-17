@@ -4,6 +4,7 @@ App de Android que manda los avisos del móvil a la isla de **Boya** (en tu PC),
 
 > Aviso honesto: este proyecto está escrito pero **no se ha podido compilar ni probar en un móvil** donde se creó. El protocolo y el cifrado sí están probados contra el receptor de Boya (con un cliente Java equivalente). Si la compilación de GitHub da algún error la primera vez, pásaselo a Claude tal cual.
 
+**Versión 1.2.0**: si el PC cambia de dirección (otro Wi-Fi, o conectado a la zona Wi-Fi de este móvil), la app lo busca sola en las redes en las que está el móvil y se reconecta. Solo lo acepta si responde cifrado con tu clave de enlace. Para la zona Wi-Fi, en el PC hay que permitir a Boya en el cortafuegos de Windows para redes públicas (Boya 0.12: Ajustes → Móvil → «Permitir en cualquier red»).
 **Versión 1.1.0** (necesita Boya 0.8 o superior en el PC): batería del móvil en la isla, «hacer sonar el móvil», descartar y responder avisos desde la isla, y enviar textos o enlaces en los dos sentidos.
 **Versión 1.0.1:** añade la compilación automática en GitHub y la firma con tu clave.
 

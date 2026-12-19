@@ -295,6 +295,7 @@ class MainActivity : ComponentActivity() {
                     if (msg.isNotEmpty()) Banner(msg, Tone.INFO)
                 }
             }
+            if (linked) item { Primary("Control remoto: ajustes de Boya en el PC") { startActivity(Intent(this@MainActivity, RemoteActivity::class.java)) } }
             if (linked && !listenerOn) item { Banner("Falta dar acceso a las notificaciones: sin él no se puede enviar nada. Ábrelo en «Permisos».", Tone.WARN) }
             item {
                 Section("Vinculación", if (linked) "Vinculado con $pcLabel" else "Sin vincular", startOpen = !linked) {
@@ -387,7 +388,7 @@ private val Violet = Color(0xFF9B7BFF)
 private val Mint = Color(0xFF34D399)
 private val Amber = Color(0xFFFBBF24)
 
-private val BoyaDark = darkColorScheme(
+internal val BoyaDark = darkColorScheme(
     primary = Violet, onPrimary = Color(0xFF1A0F3D),
     primaryContainer = Color(0xFF2B2150), onPrimaryContainer = Color(0xFFE6DEFF),
     secondary = Color(0xFF5EEAD4), onSecondary = Color(0xFF00201B),
@@ -397,7 +398,7 @@ private val BoyaDark = darkColorScheme(
     outline = Color(0xFF3A3A4A), error = Color(0xFFFF6B6B)
 )
 
-private val BoyaLight = lightColorScheme(
+internal val BoyaLight = lightColorScheme(
     primary = Color(0xFF6D28D9), onPrimary = Color.White,
     primaryContainer = Color(0xFFEDE5FF), onPrimaryContainer = Color(0xFF2B0B6B),
     secondary = Color(0xFF0F766E), onSecondary = Color.White,
@@ -407,7 +408,7 @@ private val BoyaLight = lightColorScheme(
     outline = Color(0xFFD0CFDD), error = Color(0xFFC62828)
 )
 
-private enum class Tone { OK, WARN, BAD, IDLE, INFO }
+internal enum class Tone { OK, WARN, BAD, IDLE, INFO }
 
 private fun toneColor(t: Tone, cs: ColorScheme): Color = when (t) {
     Tone.OK -> Mint
@@ -477,7 +478,7 @@ private fun HeroCard(tone: Tone, title: String, sub: String, actions: @Composabl
 
 /** Tarjeta desplegable: así la pantalla no es una lista enorme. */
 @Composable
-private fun Section(title: String, summary: String = "", startOpen: Boolean = false, onToggle: ((Boolean) -> Unit)? = null, content: @Composable () -> Unit) {
+internal fun Section(title: String, summary: String = "", startOpen: Boolean = false, onToggle: ((Boolean) -> Unit)? = null, content: @Composable () -> Unit) {
     val cs = MaterialTheme.colorScheme
     var open by rememberSaveable(title) { mutableStateOf(startOpen) }
     Card(
@@ -506,7 +507,7 @@ private fun Section(title: String, summary: String = "", startOpen: Boolean = fa
 }
 
 @Composable
-private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+internal fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(label, modifier = Modifier.weight(1f).padding(end = 12.dp), fontSize = 15.sp)
         Switch(checked = checked, onCheckedChange = onChange)
@@ -545,7 +546,7 @@ private fun AppRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit)
 }
 
 @Composable
-private fun Banner(text: String, tone: Tone) {
+internal fun Banner(text: String, tone: Tone) {
     val cs = MaterialTheme.colorScheme
     val c = toneColor(tone, cs)
     Text(
@@ -555,19 +556,19 @@ private fun Banner(text: String, tone: Tone) {
 }
 
 @Composable
-private fun Note(text: String) {
+internal fun Note(text: String) {
     Text(text, fontSize = 12.sp, lineHeight = 17.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable
-private fun Primary(text: String, enabled: Boolean = true, onClick: () -> Unit) {
+internal fun Primary(text: String, enabled: Boolean = true, onClick: () -> Unit) {
     Button(onClick = onClick, enabled = enabled, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().height(50.dp)) {
         Text(text, fontWeight = FontWeight.SemiBold)
     }
 }
 
 @Composable
-private fun Soft(text: String, enabled: Boolean = true, onClick: () -> Unit) {
+internal fun Soft(text: String, enabled: Boolean = true, onClick: () -> Unit) {
     FilledTonalButton(onClick = onClick, enabled = enabled, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().height(48.dp)) {
         Text(text)
     }

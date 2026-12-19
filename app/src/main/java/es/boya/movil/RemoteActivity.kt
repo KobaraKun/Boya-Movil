@@ -1,0 +1,223 @@
+package es.boya.movil
+
+import android.content.Context
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+/** Control remoto: los ajustes de Boya en el PC, con la misma pinta que esta app. La pantalla se monta con lo que manda el PC. */
+class RemoteActivity : ComponentActivity() {
+    private lateinit var store: Store
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        store = Store(this)
+        enableEdgeToEdge()
+        setContent {
+            MaterialTheme(colorScheme = if (isSystemInDarkTheme()) BoyaDark else BoyaLight) {
+                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { RemoteScreen(store.linked) }
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (store.linked) Remote.load(this)
+    }
+}
+
+@Composable
+private fun RemoteScreen(linked: Boolean) {
+    val bars = WindowInsets.systemBars.asPaddingValues()
+    val ctx = LocalContext.current
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = bars.calculateTopPadding() + 12.dp, bottom = bars.calculateBottomPadding() + 32.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Box(
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp))
+                    .background(Brush.linearGradient(listOf(Color(0xFF000000), Color(0xFF1C1238))))
+                    .padding(horizontal = 20.dp, vertical = 18.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(14.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFF9B7BFF), Color(0xFF22D3EE)))))
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Control remoto", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                        Text("Los ajustes de Boya, desde el móvil", color = Color(0xB3FFFFFF), fontSize = 13.sp)
+                    }
+                }
+            }
+        }
+        if (!linked) {
+            item { Banner("Primero vincula Boya Móvil con tu PC.", Tone.WARN) }
+            return@LazyColumn
+        }
+        if (Remote.disabled) item { Banner("En el PC está desactivado «Dejar que el móvil cambie estos ajustes» (Boya → Ajustes → Boya Móvil).", Tone.WARN) }
+        if (Remote.error.isNotEmpty()) item { Banner(Remote.error, Tone.BAD) }
+        if (Remote.loading && Remote.groups.isEmpty()) item { Note("Cargando los ajustes del PC…") }
+        if (!Remote.disabled && Remote.groups.isEmpty() && !Remote.loading && Remote.error.isEmpty()) item { Note("No hay ajustes que mostrar.") }
+        item { Soft("Recargar desde el PC", enabled = !Remote.loading) { Remote.load(ctx) } }
+        if (!Remote.disabled) {
+            for ((idx, g) in Remote.groups.withIndex()) {
+                item(key = "g-" + g.id) {
+                    Section("Boya · " + g.title, startOpen = idx == 0) {
+                        for (ritem in g.items) Control(ctx, ritem)
+                    }
+                }
+            }
+            item { Note("Los atajos, los repositorios de actualización, las rutas de apps y la clave del enlace solo se cambian en el PC.") }
+        }
+    }
+}
+
+@Composable
+private fun Control(ctx: Context, item: RItem) {
+    when (item.type) {
+        "bool" -> SwitchRow(item.label, Remote.values[item.key] == true) { Remote.set(ctx, item.key, it) }
+        "seg" -> SegControl(ctx, item)
+        "num" -> NumControl(ctx, item)
+        "multi" -> MultiControl(ctx, item)
+        "list" -> ListControl(ctx, item)
+    }
+}
+
+@Composable
+private fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Text(
+        text, fontSize = 13.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+        color = if (selected) cs.onPrimaryContainer else cs.onSurfaceVariant,
+        modifier = Modifier.clip(RoundedCornerShape(14.dp))
+            .background(if (selected) cs.primaryContainer else cs.surfaceVariant)
+            .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 9.dp)
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SegControl(ctx: Context, item: RItem) {
+    val cur = Remote.values[item.key]
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(item.label, fontSize = 15.sp)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (o in item.options) Chip(o.first, cur == o.second) { Remote.set(ctx, item.key, o.second) }
+        }
+    }
+}
+
+private fun fmt(x: Double): String =
+    if (Math.abs(x - Math.rint(x)) < 0.05) Math.rint(x).toLong().toString() else String.format(java.util.Locale.US, "%.1f", x)
+
+@Composable
+private fun NumControl(ctx: Context, item: RItem) {
+    val cs = MaterialTheme.colorScheme
+    val cur = (Remote.values[item.key] as? Double) ?: item.min
+    var drag by remember(item.key) { mutableStateOf<Float?>(null) }
+    val shown = drag?.toDouble() ?: cur
+    val steps = (((item.max - item.min) / item.step).toInt() - 1).coerceIn(0, 1000)
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(item.label, fontSize = 15.sp, modifier = Modifier.weight(1f))
+            Text(fmt(shown / item.factor) + item.unit, fontSize = 13.sp, color = cs.onSurfaceVariant)
+        }
+        Slider(
+            value = shown.toFloat().coerceIn(item.min.toFloat(), item.max.toFloat()),
+            onValueChange = {
+                drag = it
+                val v = Math.round(it.toDouble() / item.step) * item.step
+                Remote.set(ctx, item.key, Math.round(v * 10000.0) / 10000.0)
+            },
+            onValueChangeFinished = { drag = null },
+            valueRange = item.min.toFloat()..item.max.toFloat(),
+            steps = steps
+        )
+    }
+}
+
+@Composable
+private fun MultiControl(ctx: Context, item: RItem) {
+    @Suppress("UNCHECKED_CAST")
+    val cur = (Remote.values[item.key] as? List<String>) ?: emptyList()
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(item.label, fontSize = 15.sp)
+        for (o in item.options) {
+            val id = o.second.toString()
+            val inList = id in cur
+            val on = if (item.inverted) !inList else inList
+            SwitchRow(o.first, on) { nowOn ->
+                val wantInList = if (item.inverted) !nowOn else nowOn
+                val next = if (wantInList) (cur + id).distinct() else cur - id
+                Remote.set(ctx, item.key, next)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ListControl(ctx: Context, item: RItem) {
+    @Suppress("UNCHECKED_CAST")
+    val cur = (Remote.values[item.key] as? List<String>) ?: emptyList()
+    var text by remember(item.key) { mutableStateOf("") }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(item.label, fontSize = 15.sp)
+        if (cur.isNotEmpty()) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (w in cur) Chip("$w  ✕", false) { Remote.set(ctx, item.key, cur - w) }
+            }
+        }
+        OutlinedTextField(
+            value = text, onValueChange = { text = it.take(40) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
+            label = { Text("Añadir palabra") }, singleLine = true
+        )
+        Soft("Añadir", enabled = text.isNotBlank() && cur.size < 30) {
+            Remote.set(ctx, item.key, (cur + text.trim()).distinct())
+            text = ""
+        }
+    }
+}

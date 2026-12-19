@@ -20,6 +20,9 @@ class RItem(
 
 class RGroup(val id: String, val title: String, val items: List<RItem>)
 
+/** Lo que el PC cuenta de su estado: música, volumen y brillo (vol y bright valen -1 si no se conocen). */
+data class AState(val has: Boolean, val playing: Boolean, val title: String, val artist: String, val vol: Double, val mute: Boolean, val bright: Double)
+
 /** Control remoto: lee y cambia los ajustes de Boya en el PC por el enlace cifrado (mensajes cfg-get / cfg-set). */
 object Remote {
     var groups by mutableStateOf<List<RGroup>>(emptyList())
@@ -27,6 +30,12 @@ object Remote {
     var loading by mutableStateOf(false)
     var error by mutableStateOf("")
     var disabled by mutableStateOf(false)
+
+    var actState by mutableStateOf<AState?>(null)
+    var actTabs by mutableStateOf<List<Pair<String, String>>>(emptyList())
+    var actApps by mutableStateOf<List<Pair<String, String>>>(emptyList())
+    var actDisabled by mutableStateOf(false)
+    var actError by mutableStateOf("")
 
     private val exec = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
@@ -153,5 +162,83 @@ object Remote {
                 main.post { handle(r, false) }
             }
         }, 250)
+    }
+
+    // ---------- acciones: música, volumen, brillo, isla, pestañas y apps fijadas ----------
+    private val actQueue = ArrayList<Pair<String, Any?>>()   // solo hilo principal
+    private var actScheduled = false
+
+    private fun pairs(a: JSONArray?): List<Pair<String, String>> {
+        val out = ArrayList<Pair<String, String>>()
+        if (a == null) return out
+        for (i in 0 until minOf(a.length(), 40)) {
+            val p = a.optJSONArray(i) ?: continue
+            val id = p.optString(1)
+            if (id.isNotEmpty()) out.add(Pair(p.optString(0), id))
+        }
+        return out
+    }
+
+    private fun handleAct(r: Net.Result?) {
+        if (r == null) { actError = "Primero vincula el PC."; return }
+        val j = r.json
+        if (r.code != 200 || j == null) { actError = explain(r.code); return }
+        actError = ""
+        actDisabled = j.optBoolean("disabled", false)
+        if (actDisabled) return
+        if (actQueue.isNotEmpty()) return   // hay órdenes en camino: no se pisa lo que el usuario acaba de tocar
+        val st = j.optJSONObject("state")
+        if (st != null) {
+            actState = AState(
+                st.optBoolean("has", false), st.optBoolean("playing", false), st.optString("title", ""), st.optString("artist", ""),
+                st.optDouble("vol", -1.0), st.optBoolean("mute", false), st.optDouble("bright", -1.0)
+            )
+        }
+        actTabs = pairs(j.optJSONArray("tabs"))
+        actApps = pairs(j.optJSONArray("apps"))
+    }
+
+    /** Pide el estado actual del PC. */
+    fun refreshAct(ctx: Context) {
+        val app = ctx.applicationContext
+        exec.execute {
+            val r = request(app, JSONObject().put("type", "act-get"))
+            main.post { handleAct(r) }
+        }
+    }
+
+    /** Manda una acción al PC. vol/bright se agrupan (barras); lo demás sale enseguida. */
+    fun act(ctx: Context, name: String, arg: Any? = null) {
+        val app = ctx.applicationContext
+        val s = actState
+        if (s != null) {
+            actState = when (name) {
+                "vol" -> { val v = (arg as Number).toDouble(); s.copy(vol = v, mute = if (v > 0) false else s.mute) }
+                "mute" -> s.copy(mute = arg == true)
+                "bright" -> s.copy(bright = (arg as Number).toDouble())
+                "playpause" -> s.copy(playing = !s.playing)
+                else -> s
+            }
+        }
+        val slider = name == "vol" || name == "bright"
+        if (slider) actQueue.removeAll { it.first == name }
+        actQueue.add(Pair(name, arg))
+        if (actScheduled) return
+        actScheduled = true
+        main.postDelayed({
+            actScheduled = false
+            val batch = ArrayList(actQueue)
+            actQueue.clear()
+            exec.execute {
+                var last: Net.Result? = null
+                for ((n, a) in batch) {
+                    val j = JSONObject().put("type", "act").put("act", n)
+                    if (a != null) j.put("arg", a)
+                    last = request(app, j)
+                }
+                val r = last
+                main.post { handleAct(r) }
+            }
+        }, if (slider) 150L else 0L)
     }
 }

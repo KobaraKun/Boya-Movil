@@ -52,7 +52,7 @@ class BoyaListener : NotificationListenerService() {
         }
         // Identificador corto para poder descartar o responder este aviso desde Boya (no se manda la clave interna).
         val nid = if (store.commands) remember(sbn.key) else ""
-        Sender.enqueue(this, "notif", label, sbn.packageName, title, text, nid, nid.isNotEmpty() && replyAction(n) != null)
+        Sender.enqueue(this, "notif", label, sbn.packageName, title, text, nid, nid.isNotEmpty() && replyAction(n) != null, AppIcon.of(this, sbn.packageName))
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {

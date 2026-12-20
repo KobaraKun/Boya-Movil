@@ -35,7 +35,7 @@ object Sender {
 
     fun enqueue(
         ctx: Context, type: String, app: String = "", pkg: String = "", title: String = "", text: String = "",
-        nid: String = "", reply: Boolean = false
+        nid: String = "", reply: Boolean = false, ico: String = ""
     ) {
         val appCtx = ctx.applicationContext
         val json = JSONObject()
@@ -43,6 +43,7 @@ object Sender {
             .put("type", type)
             .put("app", app).put("pkg", pkg).put("title", title).put("text", text)
         if (nid.isNotEmpty()) json.put("nid", nid).put("reply", reply)
+        if (ico.isNotEmpty()) json.put("ico", ico)
         Device.fill(appCtx, json)
         exec.execute {
             queue.addLast(Item(json, System.currentTimeMillis()))

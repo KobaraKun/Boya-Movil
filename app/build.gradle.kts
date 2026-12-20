@@ -11,8 +11,8 @@ android {
         applicationId = "es.boya.movil"
         minSdk = 26
         targetSdk = 34
-        versionCode = 7
-        versionName = "1.5.0"
+        versionCode = 8
+        versionName = "1.6.0"
     }
 
     // Firma: en GitHub se usa tu clave guardada en los "secrets"; si no hay, se usa la de depuración

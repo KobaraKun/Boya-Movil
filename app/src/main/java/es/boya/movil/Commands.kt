@@ -13,6 +13,23 @@ object Commands {
                 "ring" -> Ring.set(ctx, o.optBoolean("on", false))
                 "dismiss" -> BoyaListener.dismiss(o.optString("nid"))
                 "reply" -> BoyaListener.reply(ctx, o.optString("nid"), o.optString("text").take(500))
+                "alert" -> {
+                    val title = o.optString("title").take(60)
+                    if (title.isNotBlank()) {
+                        val app = ctx.applicationContext
+                        Notif.ensureChannels(app)
+                        val tap = android.app.PendingIntent.getActivity(app, Notif.newId(), android.content.Intent(app, MainActivity::class.java),
+                            android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
+                        val b = androidx.core.app.NotificationCompat.Builder(app, Notif.CH_ALERT)
+                            .setSmallIcon(android.R.drawable.stat_sys_warning)
+                            .setContentTitle(title)
+                            .setContentText(o.optString("text").take(200))
+                            .setContentIntent(tap)
+                            .setAutoCancel(true)
+                        // un aviso de cada tipo sustituye al anterior
+                        Notif.post(app, 4100 + (when (o.optString("kind")) { "bat" -> 1; "temp" -> 2; else -> 3 }), b)
+                    }
+                }
                 "text" -> {
                     val t = o.optString("text").take(4000)
                     if (t.isNotBlank()) Incoming.show(ctx, t)

@@ -140,6 +140,44 @@ object Remote {
     }
 
     /** Cambia un ajuste: se ve al instante en el móvil y se manda al PC (agrupando cambios seguidos, como al mover una barra). */
+    /** Copia de los ajustes de Boya (solo los que el PC deja cambiar desde el móvil: nunca claves ni atajos). */
+    fun exportJson(): String {
+        val o = JSONObject()
+        for ((k, v) in values) {
+            when (v) {
+                is List<*> -> o.put(k, JSONArray(v.map { it.toString() }))
+                else -> o.put(k, v)
+            }
+        }
+        return JSONObject().put("app", "boya-movil-ajustes").put("version", 1).put("settings", o).toString(2)
+    }
+
+    /** Restaura una copia: solo toca ajustes que el PC ha listado, y el PC vuelve a validar cada valor. Devuelve cuántos aplicó. */
+    fun importJson(ctx: Context, text: String): Int {
+        if (text.length > 256 * 1024) return -1
+        val root = try { JSONObject(text) } catch (e: Exception) { return -1 }
+        if (root.optString("app") != "boya-movil-ajustes") return -1
+        val st = root.optJSONObject("settings") ?: return -1
+        var n = 0
+        val it = st.keys()
+        while (it.hasNext()) {
+            val k = it.next()
+            if (!values.containsKey(k)) continue
+            val v = st.opt(k)
+            val nv: Any? = when (v) {
+                is Boolean -> v
+                is Int -> v.toDouble()
+                is Long -> v.toDouble()
+                is Double -> v
+                is String -> v
+                is JSONArray -> (0 until v.length()).map { v.optString(it) }
+                else -> null
+            }
+            if (nv != null) { set(ctx, k, nv); n++ }
+        }
+        return n
+    }
+
     fun set(ctx: Context, key: String, value: Any) {
         val app = ctx.applicationContext
         values[key] = value

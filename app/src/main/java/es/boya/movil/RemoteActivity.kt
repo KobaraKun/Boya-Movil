@@ -1,6 +1,8 @@
 package es.boya.movil
 
 import android.content.Context
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -53,13 +55,30 @@ import androidx.compose.ui.unit.sp
 class RemoteActivity : ComponentActivity() {
     private lateinit var store: Store
 
+    // Copia de seguridad de los ajustes de Boya: se guarda y se lee un archivo que elige el usuario (sin permisos extra)
+    private val saveBackup = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri == null) return@registerForActivityResult
+        try {
+            contentResolver.openOutputStream(uri)?.use { it.write(Remote.exportJson().toByteArray(Charsets.UTF_8)) }
+            Toast.makeText(this, "Copia guardada", Toast.LENGTH_SHORT).show()
+        } catch (e: Exception) { Toast.makeText(this, "No se pudo guardar la copia", Toast.LENGTH_LONG).show() }
+    }
+    private val loadBackup = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@registerForActivityResult
+        try {
+            val text = contentResolver.openInputStream(uri)?.use { it.readBytes().take(300 * 1024).toByteArray().toString(Charsets.UTF_8) } ?: ""
+            val n = Remote.importJson(this, text)
+            Toast.makeText(this, if (n < 0) "Ese archivo no es una copia de Boya" else "Restaurados $n ajustes", Toast.LENGTH_LONG).show()
+        } catch (e: Exception) { Toast.makeText(this, "No se pudo leer la copia", Toast.LENGTH_LONG).show() }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         store = Store(this)
         enableEdgeToEdge()
         setContent {
             MaterialTheme(colorScheme = if (isSystemInDarkTheme()) BoyaDark else BoyaLight) {
-                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { RemoteScreen(store.linked) }
+                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { RemoteScreen(store.linked, { saveBackup.launch("boya-ajustes.json") }, { loadBackup.launch(arrayOf("application/json", "text/plain", "*/*")) }) }
             }
         }
     }
@@ -88,7 +107,7 @@ class RemoteActivity : ComponentActivity() {
 }
 
 @Composable
-private fun RemoteScreen(linked: Boolean) {
+private fun RemoteScreen(linked: Boolean, onSave: () -> Unit, onLoad: () -> Unit) {
     val bars = WindowInsets.systemBars.asPaddingValues()
     val ctx = LocalContext.current
     LazyColumn(
@@ -122,6 +141,13 @@ private fun RemoteScreen(linked: Boolean) {
         if (!Remote.disabled && Remote.groups.isEmpty() && !Remote.loading && Remote.error.isEmpty()) item { Note("No hay ajustes que mostrar.") }
         item { Soft("Recargar desde el PC", enabled = !Remote.loading) { Remote.load(ctx) } }
         item(key = "act") { Section("Controlar el PC", startOpen = true) { ActControls(ctx) } }
+        if (!Remote.disabled && Remote.groups.isNotEmpty()) item(key = "backup") {
+            Section("Copia de seguridad de los ajustes", startOpen = false) {
+                Note("Guarda en un archivo los ajustes de Boya que se pueden cambiar desde el móvil, o restáuralos. No incluye claves, atajos ni rutas.")
+                Soft("Guardar copia…") { onSave() }
+                Soft("Restaurar copia…") { onLoad() }
+            }
+        }
         if (!Remote.disabled) {
             for (g in Remote.groups) {
                 item(key = "g-" + g.id) {

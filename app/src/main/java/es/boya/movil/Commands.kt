@@ -1,6 +1,8 @@
 package es.boya.movil
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import org.json.JSONArray
 
 /** Órdenes que manda Boya. Solo se ejecutan si el usuario las ha permitido en la app (y vienen cifradas con la clave vinculada). */
@@ -27,7 +29,17 @@ object Commands {
                             .setContentIntent(tap)
                             .setAutoCancel(true)
                         // un aviso de cada tipo sustituye al anterior
-                        Notif.post(app, 4100 + (when (o.optString("kind")) { "bat" -> 1; "temp" -> 2; else -> 3 }), b)
+                        Notif.post(app, 4100 + (when (o.optString("kind")) { "bat" -> 1; "temp" -> 2; "power" -> 4; else -> 3 }), b)
+                    }
+                }
+                "clip" -> {
+                    val t = o.optString("text").take(4000)
+                    if (t.isNotBlank()) {
+                        // el portapapeles compartido copia en silencio, sin aviso
+                        val app = ctx.applicationContext
+                        Handler(Looper.getMainLooper()).post {
+                            try { (app.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("Boya", t)) } catch (e: Exception) { }
+                        }
                     }
                 }
                 "text" -> {

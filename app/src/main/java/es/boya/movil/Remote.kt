@@ -236,6 +236,15 @@ object Remote {
         actApps = pairs(j.optJSONArray("apps"))
     }
 
+    /** Para el widget (hilo en segundo plano): manda una acción si hace falta y devuelve el estado del PC, o null si no se pudo. */
+    fun widgetSync(app: Context, action: String?, sys: Boolean = false): JSONObject? {
+        if (action != null) request(app, JSONObject().put("type", "act").put("act", action))
+        val r = request(app, JSONObject().put("type", "act-get").also { if (sys) it.put("sys", true) }) ?: return null
+        val j = r.json
+        if (r.code != 200 || j == null || j.optBoolean("disabled", false)) return null
+        return j.optJSONObject("state")
+    }
+
     /** Pide el estado actual del PC. */
     fun refreshAct(ctx: Context) {
         val app = ctx.applicationContext

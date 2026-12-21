@@ -39,6 +39,22 @@
             </intent-filter>
         </activity>
 
+        <!-- Widget de la pantalla de inicio: estado del PC y control de la música -->
+        <receiver android:name=".PcWidget" android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_pc_info" />
+        </receiver>
+
+        <!-- Widget «Equipo»: procesador, memoria, batería y gráfica del PC -->
+        <receiver android:name=".PcStatsWidget" android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_stats_info" />
+        </receiver>
+
         <!-- Control remoto: ajustes de Boya en el PC, desde el móvil -->
         <activity android:name=".RemoteActivity" android:exported="false" />
 

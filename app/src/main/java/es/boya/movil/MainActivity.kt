@@ -87,6 +87,7 @@ class MainActivity : ComponentActivity() {
 
     private var linked by mutableStateOf(false)
     private var pcName by mutableStateOf("")
+    private var pcList by mutableStateOf<List<PcRow>>(emptyList())
     private var enabled by mutableStateOf(true)
     private var ongoing by mutableStateOf(false)
     private var commands by mutableStateOf(true)
@@ -143,6 +144,9 @@ class MainActivity : ComponentActivity() {
         commands = store.commands
         notifOk = Notif.canPost(this)
         if (store.linked && store.commands) Poller.start(applicationContext)
+        val ps = store.pcs.filter { it.valid }
+        val act = ps.firstOrNull { it.id == store.activeId }?.id ?: ps.firstOrNull()?.id
+        pcList = ps.map { PcRow(it.id, it.name.ifEmpty { "PC" }, it.id == act, it.notify) }
         blocked = store.blocked
         listenerOn = NotificationManagerCompat.getEnabledListenerPackages(this).contains(packageName)
     }
@@ -174,11 +178,7 @@ class MainActivity : ComponentActivity() {
         msg = "Conectando con el PC…"
         Sender.pingAsync(d) { err, host ->
             if (err == null) {
-                store.key = d.key
-                store.hosts = d.hosts.joinToString(",")
-                store.port = d.port
-                store.pcName = d.name
-                store.lastHost = host
+                store.addPc(d.key, d.hosts.joinToString(","), d.port, d.name, host)   // suma el PC (o lo actualiza) y lo deja activo
                 paste = ""
                 refresh()
                 if (!notifOk) askNotifPermission()
@@ -305,7 +305,15 @@ class MainActivity : ComponentActivity() {
                         label = { Text("O pega aquí el código") }, singleLine = true
                     )
                     Soft("Vincular", enabled = paste.isNotBlank()) { handleCode(paste) }
-                    if (linked) Soft("Desvincular") { store.unlink(); refresh(); msg = "Desvinculado."; Status.error = "" }
+                    if (pcList.isNotEmpty()) {
+                        Note(if (pcList.size > 1) "PC vinculados. El «activo» es el que usan el control remoto y los widgets; los avisos van a todos los que tengan el envío activado." else "Puedes vincular más PC: vuelve a escanear el QR de otro Boya.")
+                        for (pc in pcList) {
+                            Text(pc.name + if (pc.active) " · activo" else "", fontWeight = FontWeight.SemiBold)
+                            SwitchRow("Enviar avisos a " + pc.name, pc.notify) { store.setNotify(pc.id, it); refresh() }
+                            if (!pc.active) Soft("Usar " + pc.name + " para control remoto y widgets") { store.activeId = pc.id; refresh() }
+                            Soft("Quitar " + pc.name) { store.removePc(pc.id); refresh(); msg = "Quitado."; Status.error = "" }
+                        }
+                    }
                 }
             }
             item {
@@ -477,6 +485,9 @@ private fun HeroCard(tone: Tone, title: String, sub: String, actions: @Composabl
 }
 
 /** Tarjeta desplegable: así la pantalla no es una lista enorme. */
+/** Un PC vinculado, tal y como se muestra en la lista. */
+private class PcRow(val id: String, val name: String, val active: Boolean, val notify: Boolean)
+
 @Composable
 internal fun Section(title: String, summary: String = "", startOpen: Boolean = false, onToggle: ((Boolean) -> Unit)? = null, content: @Composable () -> Unit) {
     val cs = MaterialTheme.colorScheme

@@ -8,25 +8,103 @@ class Store(ctx: Context) {
     private val p: SharedPreferences =
         ctx.applicationContext.getSharedPreferences("boya", Context.MODE_PRIVATE)
 
+    // ---- Varios PC: cada PC vinculado tiene su clave, sus direcciones y si recibe los avisos. Los campos de abajo
+    //      (key, hosts, port, pcName, lastHost) siempre son los del PC «activo», el que usan el control remoto y los widgets. ----
+    class Pc(val id: String, var key: String, var hosts: String, var port: Int, var name: String, var lastHost: String, var notify: Boolean) {
+        val hostList: List<String> get() = hosts.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+        val valid: Boolean get() = Crypto.validKey(key) && hostList.isNotEmpty()
+    }
+
+    private fun readPcs(): MutableList<Pc> {
+        val out = ArrayList<Pc>()
+        val raw = p.getString("pcs", null)
+        if (raw != null) {
+            try {
+                val a = org.json.JSONArray(raw)
+                for (i in 0 until minOf(a.length(), 8)) {
+                    val o = a.optJSONObject(i) ?: continue
+                    out.add(Pc(o.optString("id"), o.optString("key"), o.optString("hosts"), o.optInt("port", 47625), o.optString("name"), o.optString("lastHost"), o.optBoolean("notify", true)))
+                }
+            } catch (e: Exception) { }
+            return out
+        }
+        // migración: un solo PC guardado con la versión anterior
+        val k = p.getString("key", "") ?: ""
+        if (k.isNotEmpty()) out.add(Pc("pc1", k, p.getString("hosts", "") ?: "", p.getInt("port", 47625), p.getString("pcName", "") ?: "", p.getString("lastHost", "") ?: "", true))
+        return out
+    }
+
+    private fun writePcs(l: List<Pc>) {
+        val a = org.json.JSONArray()
+        for (c in l) a.put(org.json.JSONObject().put("id", c.id).put("key", c.key).put("hosts", c.hosts).put("port", c.port).put("name", c.name).put("lastHost", c.lastHost).put("notify", c.notify))
+        p.edit().putString("pcs", a.toString()).remove("key").remove("hosts").remove("pcName").remove("lastHost").apply()
+    }
+
+    val pcs: List<Pc> get() = readPcs()
+
+    var activeId: String
+        get() = p.getString("activePc", "") ?: ""
+        set(v) { p.edit().putString("activePc", v).apply() }
+
+    private fun activePc(l: List<Pc> = readPcs()): Pc? = l.firstOrNull { it.id == activeId } ?: l.firstOrNull()
+
+    companion object { private val LOCK = Any() }
+
+    private fun editActive(f: (Pc) -> Unit) = synchronized(LOCK) {
+        val l = readPcs()
+        val c = activePc(l)
+        if (c != null) { f(c); writePcs(l) }
+    }
+
+    /** Vincula un PC (o actualiza uno ya vinculado con la misma clave) y lo deja como activo. */
+    fun addPc(key: String, hosts: String, port: Int, name: String, lastHost: String) = synchronized(LOCK) {
+        val l = readPcs()
+        val old = l.firstOrNull { it.key == key }
+        val c = old ?: Pc("pc" + System.currentTimeMillis().toString(36), key, hosts, port, name, lastHost, true).also { l.add(it) }
+        c.hosts = hosts; c.port = port; c.name = name; c.lastHost = lastHost
+        while (l.size > 5) l.removeAt(0)
+        writePcs(l)
+        activeId = c.id
+    }
+
+    fun removePc(id: String) = synchronized(LOCK) {
+        val l = readPcs(); l.removeAll { it.id == id }
+        writePcs(l)
+        if (activeId == id) activeId = l.firstOrNull()?.id ?: ""
+    }
+
+    fun setNotify(id: String, v: Boolean) = synchronized(LOCK) {
+        val l = readPcs(); l.firstOrNull { it.id == id }?.notify = v; writePcs(l)
+    }
+
+    fun updatePc(id: String, host: String, name: String) = synchronized(LOCK) {
+        val l = readPcs(); val c = l.firstOrNull { it.id == id }
+        if (c != null) {
+            if (host.isNotEmpty()) c.lastHost = host
+            if (name.isNotEmpty()) c.name = name
+            writePcs(l)
+        }
+    }
+
     var key: String
-        get() = p.getString("key", "") ?: ""
-        set(v) { p.edit().putString("key", v).apply() }
+        get() = activePc()?.key ?: ""
+        set(v) { editActive { it.key = v } }
 
     var hosts: String
-        get() = p.getString("hosts", "") ?: ""
-        set(v) { p.edit().putString("hosts", v).apply() }
+        get() = activePc()?.hosts ?: ""
+        set(v) { editActive { it.hosts = v } }
 
     var port: Int
-        get() = p.getInt("port", 47625)
-        set(v) { p.edit().putInt("port", v).apply() }
+        get() = activePc()?.port ?: 47625
+        set(v) { editActive { it.port = v } }
 
     var pcName: String
-        get() = p.getString("pcName", "") ?: ""
-        set(v) { p.edit().putString("pcName", v).apply() }
+        get() = activePc()?.name ?: ""
+        set(v) { editActive { it.name = v } }
 
     var lastHost: String
-        get() = p.getString("lastHost", "") ?: ""
-        set(v) { p.edit().putString("lastHost", v).apply() }
+        get() = activePc()?.lastHost ?: ""
+        set(v) { editActive { it.lastHost = v } }
 
     var enabled: Boolean
         get() = p.getBoolean("enabled", true)
@@ -54,9 +132,8 @@ class Store(ctx: Context) {
         get() = hosts.split(",").map { it.trim() }.filter { it.isNotEmpty() }
 
     val linked: Boolean
-        get() = Crypto.validKey(key) && hostList.isNotEmpty()
+        get() = activePc()?.valid == true
 
-    fun unlink() {
-        p.edit().remove("key").remove("hosts").remove("lastHost").remove("pcName").apply()
-    }
+    /** Desvincula el PC activo. */
+    fun unlink() { activePc()?.let { removePc(it.id) } }
 }

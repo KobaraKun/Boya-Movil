@@ -7,51 +7,56 @@ import java.util.UUID
 /**
  * Canal de vuelta PC → móvil. Una petición «poll» se queda esperando en Boya (hasta ~25 s) y vuelve
  * al instante cuando el PC tiene una orden (sonar, descartar, responder, texto). Después se repite.
- * Funciona mientras el servicio de avisos esté activo; con el móvil en reposo profundo puede tardar.
+ * Con varios PC vinculados hay una espera por cada uno. Funciona mientras el servicio de avisos esté activo.
  */
 object Poller {
     private var gen = 0
-    private var thread: Thread? = null
+    private val threads = HashMap<String, Thread>()   // id del PC → hilo
 
     @Synchronized
     fun start(ctx: Context) {
-        if (thread?.isAlive == true) return
-        gen++
-        val g = gen
         val app = ctx.applicationContext
-        thread = Thread({ loop(app, g) }, "boya-poll").also { it.isDaemon = true; it.start() }
+        val ids = Store(app).pcs.map { it.id }.toSet()
+        for ((id, t) in threads.toList()) if (!t.isAlive || id !in ids) { if (id !in ids) t.interrupt(); threads.remove(id) }
+        for (id in ids) {
+            if (threads[id]?.isAlive == true) continue
+            val g = gen
+            threads[id] = Thread({ loop(app, g, id) }, "boya-poll-$id").also { it.isDaemon = true; it.start() }
+        }
     }
 
     @Synchronized
     fun stop() {
         gen++
-        thread?.interrupt()
-        thread = null
+        threads.values.forEach { it.interrupt() }
+        threads.clear()
     }
 
     @Synchronized
-    private fun current(g: Int): Boolean = g == gen
+    private fun current(g: Int, id: String): Boolean = g == gen && threads[id]?.let { it === Thread.currentThread() } == true
 
     private fun pause(ms: Long) {
         try { Thread.sleep(ms) } catch (e: InterruptedException) { /* se está parando */ }
     }
 
-    private fun loop(ctx: Context, g: Int) {
+    private fun loop(ctx: Context, g: Int, id: String) {
         var rejected = 0
         var fails = 0
-        while (current(g)) {
+        while (current(g, id)) {
             val store = Store(ctx)
-            if (!store.linked || !store.commands) { pause(15_000); continue }
-            val key = try { Crypto.keyBytes(store.key) } catch (e: Exception) { pause(30_000); continue }
+            val pc = store.pcs.firstOrNull { it.id == id }
+            if (pc == null) return
+            if (!pc.valid || !store.commands) { pause(15_000); continue }
+            val key = try { Crypto.keyBytes(pc.key) } catch (e: Exception) { pause(30_000); continue }
             val json = JSONObject().put("id", UUID.randomUUID().toString()).put("type", "poll")
             Device.fill(ctx, json)
-            val r = Net.post(key, store.hostList, store.port, store.lastHost, json, 35_000)
-            if (!current(g)) break
+            val r = Net.post(key, pc.hostList, pc.port, pc.lastHost, json, 35_000)
+            if (!current(g, id)) break
             when (r.code) {
                 200 -> {
                     rejected = 0
                     fails = 0
-                    store.lastHost = r.host
+                    store.updatePc(id, r.host, "")
                     val cmds = r.json?.optJSONArray("cmds")
                     if (cmds != null && cmds.length() > 0) {
                         try { Commands.handle(ctx, cmds) } catch (e: Exception) { /* una orden mala no para el canal */ }

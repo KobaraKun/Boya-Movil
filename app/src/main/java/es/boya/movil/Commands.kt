@@ -7,7 +7,7 @@ import org.json.JSONArray
 
 /** Órdenes que manda Boya. Solo se ejecutan si el usuario las ha permitido en la app (y vienen cifradas con la clave vinculada). */
 object Commands {
-    fun handle(ctx: Context, cmds: JSONArray) {
+    fun handle(ctx: Context, cmds: JSONArray, pcId: String = "") {
         if (!Store(ctx).commands) return
         for (i in 0 until minOf(cmds.length(), 10)) {
             val o = cmds.optJSONObject(i) ?: continue
@@ -42,6 +42,7 @@ object Commands {
                         }
                     }
                 }
+                "file" -> if (pcId.isNotEmpty()) FileService.offer(ctx, pcId, o.optString("fid"), o.optString("name"), o.optLong("size", 0))
                 "text" -> {
                     val t = o.optString("text").take(4000)
                     if (t.isNotBlank()) Incoming.show(ctx, t)

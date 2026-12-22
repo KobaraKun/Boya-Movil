@@ -6,6 +6,11 @@
     <!-- Para los avisos propios de la app: «sonando» y los textos que mandes desde el PC (Android 13+) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- Descarga de archivos grandes desde el PC: servicio en primer plano y que el Wi-Fi/CPU no se duerman -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
     <!-- Para listar las aplicaciones con icono en el filtro (sin pedir QUERY_ALL_PACKAGES) -->
     <queries>
         <intent>
@@ -71,6 +76,8 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
+
+        <service android:name=".FileService" android:exported="false" android:foregroundServiceType="dataSync" />
 
         <receiver android:name=".StopRingReceiver" android:exported="false" />
 

@@ -59,7 +59,7 @@ object Poller {
                     store.updatePc(id, r.host, "")
                     val cmds = r.json?.optJSONArray("cmds")
                     if (cmds != null && cmds.length() > 0) {
-                        try { Commands.handle(ctx, cmds) } catch (e: Exception) { /* una orden mala no para el canal */ }
+                        try { Commands.handle(ctx, cmds, id) } catch (e: Exception) { /* una orden mala no para el canal */ }
                     }
                 }
                 400 -> {

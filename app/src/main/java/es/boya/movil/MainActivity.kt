@@ -295,6 +295,7 @@ class MainActivity : ComponentActivity() {
                     if (msg.isNotEmpty()) Banner(msg, Tone.INFO)
                 }
             }
+            if (linked) item { Soft("Equipo en vivo: procesador, memoria y gráficas") { startActivity(Intent(this@MainActivity, LiveActivity::class.java)) } }
             if (linked) item { Primary("Control remoto: ajustes de Boya en el PC") { startActivity(Intent(this@MainActivity, RemoteActivity::class.java)) } }
             if (linked && !listenerOn) item { Banner("Falta dar acceso a las notificaciones: sin él no se puede enviar nada. Ábrelo en «Permisos».", Tone.WARN) }
             item {

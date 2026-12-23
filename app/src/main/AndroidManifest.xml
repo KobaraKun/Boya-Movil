@@ -63,6 +63,9 @@
         <!-- Control remoto: ajustes de Boya en el PC, desde el móvil -->
         <activity android:name=".RemoteActivity" android:exported="false" />
 
+        <!-- Equipo del PC en directo -->
+        <activity android:name=".LiveActivity" android:exported="false" />
+
         <!-- Compartir → Boya: manda un texto o enlace de cualquier app al PC -->
         <activity
             android:name=".ShareActivity"

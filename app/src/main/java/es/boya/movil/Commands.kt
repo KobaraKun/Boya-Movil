@@ -23,7 +23,7 @@ object Commands {
                         val tap = android.app.PendingIntent.getActivity(app, Notif.newId(), android.content.Intent(app, MainActivity::class.java),
                             android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
                         val b = androidx.core.app.NotificationCompat.Builder(app, Notif.CH_ALERT)
-                            .setSmallIcon(android.R.drawable.stat_sys_warning)
+                            .setSmallIcon(when (o.optString("kind")) { "bat" -> R.drawable.ic_stat_battery; "temp" -> R.drawable.ic_stat_temp; "power" -> R.drawable.ic_stat_power; else -> R.drawable.ic_stat_dl })
                             .setContentTitle(title)
                             .setContentText(o.optString("text").take(200))
                             .setContentIntent(tap)

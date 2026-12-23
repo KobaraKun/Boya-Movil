@@ -14,17 +14,17 @@ object Net {
     /** code: 200, 400, 401, 429 (respuesta del PC) o -1 (no hubo respuesta). json: respuesta descifrada si fue 200. */
     class Result(val code: Int, val host: String, val json: JSONObject?)
 
-    fun post(key: ByteArray, hosts: List<String>, port: Int, lastHost: String, json: JSONObject, readTimeoutMs: Int): Result {
+    fun post(key: ByteArray, hosts: List<String>, port: Int, lastHost: String, json: JSONObject, readTimeoutMs: Int, big: Boolean = false): Result {
         val ordered = (listOf(lastHost).filter { it.isNotEmpty() } + hosts).distinct()
-        val r = tryHosts(key, ordered, port, json, readTimeoutMs)
+        val r = tryHosts(key, ordered, port, json, readTimeoutMs, big)
         if (r.code != -1) return r
         // Ninguna dirección conocida responde: el PC puede haber cambiado de red (otro Wi-Fi o la zona Wi-Fi de este móvil).
         // Se busca en las redes en las que está el móvil; solo vale quien sepa descifrar con la clave de enlace.
         val found = discover(key, port) ?: return r
-        return tryHosts(key, listOf(found), port, json, readTimeoutMs)
+        return tryHosts(key, listOf(found), port, json, readTimeoutMs, big)
     }
 
-    private fun tryHosts(key: ByteArray, ordered: List<String>, port: Int, json: JSONObject, readTimeoutMs: Int): Result {
+    private fun tryHosts(key: ByteArray, ordered: List<String>, port: Int, json: JSONObject, readTimeoutMs: Int, big: Boolean = false): Result {
         for (h in ordered) {
             var c: HttpURLConnection? = null
             try {
@@ -36,6 +36,7 @@ object Net {
                 c.connectTimeout = 2500
                 c.readTimeout = readTimeoutMs
                 c.setRequestProperty("Content-Type", "text/plain")
+                if (big) c.setRequestProperty("X-Boya-Big", "1")
                 c.setFixedLengthStreamingMode(body.size)
                 c.outputStream.use { it.write(body) }
                 val code = c.responseCode

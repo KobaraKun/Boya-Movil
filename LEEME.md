@@ -4,6 +4,7 @@ App de Android que manda los avisos del móvil a la isla de **Boya** (en tu PC),
 
 > Aviso honesto: este proyecto está escrito pero **no se ha podido compilar ni probar en un móvil** donde se creó. El protocolo y el cifrado sí están probados contra el receptor de Boya (con un cliente Java equivalente). Si la compilación de GitHub da algún error la primera vez, pásaselo a Claude tal cual.
 
+**Versión 1.10.1**: arreglo del widget «Equipo»: el texto de abajo («Cargando», la temperatura) se cortaba; ahora cabe entero.
 **Versión 1.10.0** (necesita Boya 0.26 en el PC): **recibir archivos del PC** (hasta 5 GB). Boya te avisa, pulsas «Descargar» y se guarda en Descargas/Boya, con progreso, velocidad y cancelar; si se corta el Wi-Fi reintenta desde donde iba.
 **Versión 1.9.0**: **varios PC**. Escanea el QR de otro Boya y se suma a los que ya tienes (hasta 5). Los avisos van a todos los PC que tengan el envío activado; el control remoto y los widgets usan el PC «activo» (Vinculación → «Usar … para control remoto y widgets»). Cada PC puede mandar sus órdenes al móvil. Lo que compartes desde otra app va solo al PC activo. Si ya tenías un PC vinculado, se conserva.
 **Versión 1.8.0** (necesita Boya 0.25 en el PC): **dos widgets** para la pantalla de inicio. «Boya · PC» (batería del PC, qué suena y anterior / pausa / siguiente) y «Boya · Equipo» (procesador, memoria, batería y gráfica con su temperatura). Se actualizan al tocarlos y como mucho cada 30 minutos (límite de Android). Mantén pulsada la pantalla de inicio → Widgets → Boya Móvil.

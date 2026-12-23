@@ -4,6 +4,7 @@ App de Android que manda los avisos del móvil a la isla de **Boya** (en tu PC),
 
 > Aviso honesto: este proyecto está escrito pero **no se ha podido compilar ni probar en un móvil** donde se creó. El protocolo y el cifrado sí están probados contra el receptor de Boya (con un cliente Java equivalente). Si la compilación de GitHub da algún error la primera vez, pásaselo a Claude tal cual.
 
+**Versión 1.11.1**: en «Equipo en vivo» la temperatura se mostraba con «%»; ahora «°C», y los datos de cada gráfica (nombre, memoria, temperatura) van en líneas separadas.
 **Versión 1.11.0** (necesita Boya 0.29 en el PC): **Equipo en vivo**: pantalla nueva (botón en la principal) con procesador, memoria, batería, temperatura y cada gráfica (integrada y dedicada) moviéndose cada 3 segundos. Solo mide mientras la tienes abierta.
 **Versión 1.10.2**: los avisos del PC tienen icono propio en la barra de estado (encendido, batería, termómetro y monitor con tick) en vez del triángulo de aviso.
 **Versión 1.10.1**: arreglo del widget «Equipo»: el texto de abajo («Cargando», la temperatura) se cortaba; ahora cabe entero.

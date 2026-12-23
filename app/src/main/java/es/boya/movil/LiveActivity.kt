@@ -51,7 +51,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /** Equipo del PC en directo: procesador, memoria, batería y cada gráfica (integrada y dedicada) con lo que Boya mide en el PC. */
 class LiveActivity : ComponentActivity() {
-    private class Cell(val label: String, val value: Int, val note: String, val tag: String = "")
+    private class Cell(val label: String, val value: Int, val note: String, val tag: String = "", val unit: String = "%", val bar: Int = value)
 
     private var cells by mutableStateOf<List<Cell>>(emptyList())
     private var status by mutableStateOf("Conectando con el PC…")
@@ -103,7 +103,7 @@ class LiveActivity : ComponentActivity() {
         val bat = st.optInt("bat", -1)
         if (bat >= 0) out.add(Cell("BATERÍA", bat, if (st.optBoolean("chg", false)) "Cargando" else "En batería"))
         val temp = sys?.optInt("temp", -1) ?: -1
-        if (temp > 0) out.add(Cell("TEMPERATURA", temp.coerceAtMost(100), "$temp °C · máx. del equipo"))
+        if (temp > 0) out.add(Cell("TEMPERATURA", temp, "Máximo del equipo", "", "°C", temp.coerceAtMost(100)))
         val gpus = sys?.optJSONArray("gpus")
         val n = gpus?.length() ?: 0
         if (gpus != null && n > 0) {
@@ -115,10 +115,10 @@ class LiveActivity : ComponentActivity() {
                 val notes = ArrayList<String>()
                 notes.add(g.optString("n"))
                 val mu = g.optInt("mu", -1); val mt = g.optInt("mt", -1)
-                if (mt > 0 && mu >= 0) notes.add(String.format("%.1f de %.1f GB", mu / 1024.0, mt / 1024.0))
+                if (mt > 0 && mu >= 0) notes.add(String.format("Memoria %.1f / %.1f GB", mu / 1024.0, mt / 1024.0))
                 val t = g.optInt("t", -1)
                 if (t > 0) notes.add("$t °C")
-                out.add(Cell(label, g.optInt("u", -1), notes.filter { it.isNotBlank() }.joinToString(" · "), if (items.size > 1) "${i + 1}" else ""))
+                out.add(Cell(label, g.optInt("u", -1), notes.filter { it.isNotBlank() }.joinToString("\n"), if (items.size > 1) "${i + 1}" else ""))
             }
         } else {
             val g = sys?.optInt("gpu", -1) ?: -1
@@ -186,7 +186,7 @@ class LiveActivity : ComponentActivity() {
 
     @Composable
     private fun CellCard(c: Cell) {
-        val frac by animateFloatAsState(targetValue = if (c.value >= 0) c.value.coerceIn(0, 100) / 100f else 0f, animationSpec = tween(700), label = "bar")
+        val frac by animateFloatAsState(targetValue = if (c.bar >= 0) c.bar.coerceIn(0, 100) / 100f else 0f, animationSpec = tween(700), label = "bar")
         Column(
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(horizontal = 14.dp, vertical = 12.dp)
         ) {
@@ -194,11 +194,11 @@ class LiveActivity : ComponentActivity() {
                 Text(c.label, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, letterSpacing = 0.8.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (c.tag.isNotEmpty()) Text(c.tag, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
             }
-            Text(if (c.value >= 0) "${c.value} %" else "–", color = MaterialTheme.colorScheme.onSurface, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+            Text(if (c.value >= 0) "${c.value} ${c.unit}" else "–", color = MaterialTheme.colorScheme.onSurface, fontSize = 26.sp, fontWeight = FontWeight.Bold)
             Box(Modifier.padding(vertical = 5.dp).fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))) {
                 Box(Modifier.fillMaxWidth(frac).height(6.dp).clip(RoundedCornerShape(3.dp)).background(Brush.horizontalGradient(listOf(Color(0xFF7C6CF0), Color(0xFFA99CFF)))))
             }
-            Text(c.note.ifEmpty { " " }, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(c.note.ifEmpty { " " }, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp, maxLines = 4, overflow = TextOverflow.Ellipsis)
         }
     }
 }

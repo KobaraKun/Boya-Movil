@@ -334,6 +334,7 @@ private fun ActControls(ctx: Context) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PowerControls(ctx: Context) {
     var confirm by remember { mutableStateOf("") }

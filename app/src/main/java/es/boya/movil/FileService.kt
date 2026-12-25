@@ -39,7 +39,46 @@ class FileService : Service() {
 
         /** Llega la oferta del PC: se avisa y el usuario decide. No se descarga nada sin tocar «Descargar». */
         fun offer(ctx: Context, pcId: String, fid: String, name: String, size: Long) {
-            if (!FID_RE.matches(fid) || size <= 0 || size > MAX_SIZE) { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(startId); return START_NOT_STICKY }
+            if (!FID_RE.matches(fid) || size <= 0 || size > MAX_SIZE) return
+            val app = ctx.applicationContext
+            Notif.ensureChannels(app)
+            val id = Notif.newId()
+            val get = Intent(app, FileService::class.java).setAction(ACT_GET)
+                .putExtra("pc", pcId).putExtra("fid", fid).putExtra("name", name.take(100)).putExtra("size", size)
+            val pi = PendingIntent.getForegroundService(app, id, get, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            val b = NotificationCompat.Builder(app, Notif.CH_ALERT)
+                .setSmallIcon(android.R.drawable.stat_sys_download)
+                .setContentTitle("El PC quiere enviarte un archivo")
+                .setContentText(name.take(100) + " · " + fmt(size))
+                .setContentIntent(pi)
+                .addAction(0, "Descargar", pi)
+                .setAutoCancel(true)
+                .setTimeoutAfter(30 * 60 * 1000L)
+            Notif.post(app, id, b)
+        }
+
+        fun fmt(n: Long): String = when {
+            n >= 1L shl 30 -> String.format("%.1f GB", n / 1073741824.0)
+            n >= 1L shl 20 -> String.format("%.0f MB", n / 1048576.0)
+            else -> String.format("%d KB", maxOf(1L, n / 1024))
+        }
+    }
+
+    private val NID = 4200
+    override fun onBind(i: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACT_CANCEL) { cancel.set(true); return START_NOT_STICKY }
+        if (intent?.action != ACT_GET) { stopSelf(startId); return START_NOT_STICKY }
+        val pcId = intent.getStringExtra("pc") ?: ""
+        val fid = intent.getStringExtra("fid") ?: ""
+        val name = intent.getStringExtra("name") ?: "archivo"
+        val size = intent.getLongExtra("size", 0)
+        Notif.ensureChannels(this)
+        val first = progressNotif(name, 0, size, "Conectando…")
+        if (Build.VERSION.SDK_INT >= 29) startForeground(NID, first, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        else startForeground(NID, first)
+        if (!FID_RE.matches(fid) || size <= 0 || size > MAX_SIZE) { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(startId); return START_NOT_STICKY }
         if (!running.compareAndSet(false, true)) return START_NOT_STICKY   // ya hay una descarga en curso: no se toca (y el servicio sigue vivo)
         cancel.set(false)
         Thread({

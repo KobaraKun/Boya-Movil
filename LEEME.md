@@ -4,6 +4,7 @@ App de Android que manda los avisos del móvil a la isla de **Boya** (en tu PC),
 
 > Aviso honesto: este proyecto está escrito pero **no se ha podido compilar ni probar en un móvil** donde se creó. El protocolo y el cifrado sí están probados contra el receptor de Boya (con un cliente Java equivalente). Si la compilación de GitHub da algún error la primera vez, pásaselo a Claude tal cual.
 
+**Versión 1.13.0** (necesita Boya 0.31 en el PC): «Equipo en vivo» muestra también la velocidad de internet del PC (bajada, subida) y la latencia.
 **Versión 1.12.0** (necesita Boya 0.30 en el PC): **enviar archivos al PC**. Compartir → «Boya (enviar al PC)» con fotos, vídeos o archivos (uno o varios, hasta 5 GB cada uno); se guardan en Descargas\\Boya del PC, con progreso, cancelar y reanudación si se corta el Wi-Fi.
 **Versión 1.11.1**: en «Equipo en vivo» la temperatura se mostraba con «%»; ahora «°C», y los datos de cada gráfica (nombre, memoria, temperatura) van en líneas separadas.
 **Versión 1.11.0** (necesita Boya 0.29 en el PC): **Equipo en vivo**: pantalla nueva (botón en la principal) con procesador, memoria, batería, temperatura y cada gráfica (integrada y dedicada) moviéndose cada 3 segundos. Solo mide mientras la tienes abierta.

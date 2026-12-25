@@ -51,7 +51,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /** Equipo del PC en directo: procesador, memoria, batería y cada gráfica (integrada y dedicada) con lo que Boya mide en el PC. */
 class LiveActivity : ComponentActivity() {
-    private class Cell(val label: String, val value: Int, val note: String, val tag: String = "", val unit: String = "%", val bar: Int = value)
+    private class Cell(val label: String, val value: Int, val note: String, val tag: String = "", val unit: String = "%", val bar: Int = value, val big: String = "")
 
     private var cells by mutableStateOf<List<Cell>>(emptyList())
     private var status by mutableStateOf("Conectando con el PC…")
@@ -124,6 +124,13 @@ class LiveActivity : ComponentActivity() {
             val g = sys?.optInt("gpu", -1) ?: -1
             if (g >= 0) out.add(Cell("GRÁFICA", g, ""))
         }
+        val net = sys?.optJSONObject("net")
+        if (net != null) {
+            val dn = net.optDouble("dn", -1.0); val up = net.optDouble("up", -1.0); val ping = net.optInt("ping", -1)
+            fun mbps(b: Double): String { val m = b * 8 / 1e6; return (if (m >= 100) String.format("%.0f", m) else String.format("%.1f", m)) + " Mb/s" }
+            if (dn >= 0) out.add(Cell("INTERNET", -1, "↑ " + mbps(up.coerceAtLeast(0.0)) + (if (ping >= 0) "\nLatencia $ping ms" else ""), "", "", -1, "↓ " + mbps(dn)))
+            else if (ping >= 0) out.add(Cell("INTERNET", -1, "Latencia", "", "", -1, "$ping ms"))
+        }
         return out
     }
 
@@ -194,8 +201,8 @@ class LiveActivity : ComponentActivity() {
                 Text(c.label, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, letterSpacing = 0.8.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (c.tag.isNotEmpty()) Text(c.tag, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
             }
-            Text(if (c.value >= 0) "${c.value} ${c.unit}" else "–", color = MaterialTheme.colorScheme.onSurface, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-            Box(Modifier.padding(vertical = 5.dp).fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))) {
+            Text(if (c.big.isNotEmpty()) c.big else if (c.value >= 0) "${c.value} ${c.unit}" else "–", color = MaterialTheme.colorScheme.onSurface, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+            if (c.bar >= 0) Box(Modifier.padding(vertical = 5.dp).fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))) {
                 Box(Modifier.fillMaxWidth(frac).height(6.dp).clip(RoundedCornerShape(3.dp)).background(Brush.horizontalGradient(listOf(Color(0xFF7C6CF0), Color(0xFFA99CFF)))))
             }
             Text(c.note.ifEmpty { " " }, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp, maxLines = 4, overflow = TextOverflow.Ellipsis)

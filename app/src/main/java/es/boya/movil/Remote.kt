@@ -35,6 +35,8 @@ object Remote {
     var actTabs by mutableStateOf<List<Pair<String, String>>>(emptyList())
     var actApps by mutableStateOf<List<Pair<String, String>>>(emptyList())
     var actDisabled by mutableStateOf(false)
+    var actPower by mutableStateOf(false)
+    var actShutAt by mutableStateOf(0L)
     var actError by mutableStateOf("")
 
     private val exec = Executors.newSingleThreadExecutor()
@@ -232,6 +234,9 @@ object Remote {
                 st.optDouble("vol", -1.0), st.optBoolean("mute", false), st.optDouble("bright", -1.0)
             )
         }
+        val pw = j.optJSONObject("power")
+        actPower = pw != null
+        actShutAt = pw?.optLong("shutAt", 0L) ?: 0L
         actTabs = pairs(j.optJSONArray("tabs"))
         actApps = pairs(j.optJSONArray("apps"))
     }

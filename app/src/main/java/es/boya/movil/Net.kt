@@ -114,7 +114,7 @@ object Net {
     private fun ping(key: ByteArray, host: String, port: Int): Boolean {
         var c: HttpURLConnection? = null
         try {
-            val j = JSONObject().put("type", "ping").put("v", 1).put("t", System.currentTimeMillis())
+            val j = JSONObject().put("type", "ping").put("v", 1).put("t", System.currentTimeMillis()).put("id", java.util.UUID.randomUUID().toString())
             val body = Crypto.seal(key, j.toString(), Crypto.AAD_REQ).toByteArray(Charsets.US_ASCII)
             c = URL("http://$host:$port/boya/v1").openConnection() as HttpURLConnection
             c.requestMethod = "POST"

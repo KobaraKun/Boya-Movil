@@ -37,6 +37,8 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -322,11 +324,53 @@ private fun ActControls(ctx: Context) {
             for (t in Remote.actTabs) Chip(t.first, false) { Remote.act(ctx, "tab", t.second) }
         }
     }
+    if (Remote.actPower) PowerControls(ctx)
     if (Remote.actApps.isNotEmpty()) {
         Text("Abrir una app en el PC", fontSize = 15.sp)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             for (a in Remote.actApps) Chip(a.first, false) { Remote.act(ctx, "launch", a.second) }
         }
         Note("Solo salen las apps que tienes fijadas en el lanzador de Boya.")
+    }
+}
+
+@Composable
+private fun PowerControls(ctx: Context) {
+    var confirm by remember { mutableStateOf("") }
+    Text("Energía del PC", fontSize = 15.sp)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Chip("Bloquear", false) { Remote.act(ctx, "lock") }
+        Chip("Suspender", false) { confirm = "sleep" }
+        Chip("Apagar…", false) { confirm = "shut" }
+    }
+    val at = Remote.actShutAt
+    if (at > System.currentTimeMillis()) {
+        val mins = ((at - System.currentTimeMillis()) / 60000L).coerceAtLeast(0L)
+        Banner("Apagado programado: el PC se apagará en " + (if (mins <= 0L) "menos de 1" else mins.toString()) + " min.", Tone.WARN)
+        Soft("Cancelar el apagado") { Remote.act(ctx, "shutdown-cancel") }
+    }
+    Note("Suspender o apagar no se puede deshacer desde aquí si el PC se duerme: tendrás que despertarlo tú. Se puede desactivar en Boya → Ajustes → Boya Móvil.")
+    if (confirm == "sleep") {
+        AlertDialog(
+            onDismissRequest = { confirm = "" },
+            title = { Text("¿Suspender el PC?") },
+            text = { Text("Se dormirá y dejará de recibir avisos y órdenes hasta que lo despiertes.") },
+            confirmButton = { TextButton(onClick = { Remote.act(ctx, "sleep"); confirm = "" }) { Text("Suspender") } },
+            dismissButton = { TextButton(onClick = { confirm = "" }) { Text("Cancelar") } }
+        )
+    }
+    if (confirm == "shut") {
+        AlertDialog(
+            onDismissRequest = { confirm = "" },
+            title = { Text("¿Apagar el PC en…?") },
+            text = {
+                Column {
+                    for (m in listOf(1, 15, 30, 60, 120)) {
+                        TextButton(onClick = { Remote.act(ctx, "shutdown", m); confirm = "" }) { Text(if (m == 1) "1 minuto" else if (m < 60) "$m minutos" else if (m == 60) "1 hora" else "2 horas") }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { confirm = "" }) { Text("Cancelar") } }
+        )
     }
 }

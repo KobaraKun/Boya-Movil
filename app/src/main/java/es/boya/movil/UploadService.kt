@@ -59,7 +59,11 @@ class UploadService : Service() {
         val clip = intent?.clipData
         val uris = ArrayList<Uri>()
         if (clip != null) for (i in 0 until clip.itemCount) clip.getItemAt(i).uri?.let { uris.add(it) }
-        if (intent?.action != ACT_UPLOAD || uris.isEmpty() || !running.compareAndSet(false, true)) { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(startId); return START_NOT_STICKY }
+        if (intent?.action != ACT_UPLOAD || uris.isEmpty()) { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(startId); return START_NOT_STICKY }
+        if (!running.compareAndSet(false, true)) {
+            android.widget.Toast.makeText(this, "Ya hay un envío en curso: espera a que termine.", android.widget.Toast.LENGTH_LONG).show()
+            return START_NOT_STICKY   // el servicio sigue vivo con el envío actual
+        }
         cancel.set(false)
         Thread({
             val pm = getSystemService(Context.POWER_SERVICE) as PowerManager

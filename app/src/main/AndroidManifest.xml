@@ -12,6 +12,8 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Enseñar la pantalla en el PC (Android pide permiso cada vez) -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <!-- Confirmar con huella o PIN antes de controlar el PC -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 
     <!-- Para listar las aplicaciones con icono en el filtro (sin pedir QUERY_ALL_PACKAGES) -->
     <queries>
@@ -69,7 +71,7 @@
         <activity android:name=".LiveActivity" android:exported="false" />
 
         <!-- Ver la pantalla del PC -->
-        <activity android:name=".ScreenViewActivity" android:exported="false" android:screenOrientation="sensorLandscape" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".ScreenViewActivity" android:exported="false" android:windowSoftInputMode="adjustResize" android:screenOrientation="sensorLandscape" android:configChanges="orientation|screenSize|keyboardHidden" />
 
         <!-- Compartir → Boya: manda un texto o enlace de cualquier app al PC -->
         <activity

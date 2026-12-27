@@ -153,6 +153,15 @@ object Remote {
         return UpReq(ScreenUp(key, sid), host, store.port, Crypto.seal(key, j.toString(), Crypto.AAD_REQ))
     }
 
+    /** Conexión para controlar el PC: solo sirve si en el PC se ha aceptado «Ver y controlar» para esta sesión. */
+    fun ctlReq(app: Context, sid: String): UpReq? {
+        val store = Store(app)
+        if (!store.linked || store.lastHost.isEmpty()) return null
+        val key = try { Crypto.keyBytes(store.key) } catch (e: Exception) { return null }
+        val j = JSONObject().put("type", "scr-ctl").put("sid", sid).put("name", Device.name(app)).put("id", UUID.randomUUID().toString()).put("v", 1).put("t", System.currentTimeMillis())
+        return UpReq(ScreenUp(key, sid, 'c', 'e'), store.lastHost, store.port, Crypto.seal(key, j.toString(), Crypto.AAD_REQ))
+    }
+
     private fun handle(r: Net.Result?, full: Boolean) {
         if (r == null) { error = "Primero vincula el PC."; return }
         val j = r.json

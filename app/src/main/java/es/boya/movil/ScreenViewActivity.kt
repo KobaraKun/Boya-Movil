@@ -1,11 +1,15 @@
 package es.boya.movil
 
+import android.app.KeyguardManager
 import android.graphics.Color
+import android.hardware.biometrics.BiometricManager
+import android.hardware.biometrics.BiometricPrompt
 import android.media.MediaCodec
 import android.media.MediaFormat
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
+import android.os.CancellationSignal
 import android.util.Base64
 import android.view.Gravity
 import android.view.Surface
@@ -14,12 +18,16 @@ import android.view.SurfaceView
 import android.view.View
 import android.view.WindowManager
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -38,6 +46,10 @@ class ScreenViewActivity : ComponentActivity(), SurfaceHolder.Callback {
     private lateinit var status: TextView
     private lateinit var monRow: LinearLayout
     private lateinit var closeBtn: Button
+    private lateinit var ctlBox: CheckBox
+    private lateinit var ctlNote: TextView
+    private lateinit var overlay: ControlOverlay
+    private val unlock = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> if (r.resultCode == RESULT_OK) begin(true) else status.text = "Sin confirmar que eres tú no se puede controlar." }
 
     @Volatile private var running = false
     @Volatile private var holder: SurfaceHolder? = null
@@ -74,7 +86,7 @@ class ScreenViewActivity : ComponentActivity(), SurfaceHolder.Callback {
         panel.gravity = Gravity.CENTER
         panel.setPadding(48, 24, 48, 24)
         panel.addView(label("Ver la pantalla del PC", 20f, Color.WHITE))
-        panel.addView(label("Solo se ve; no se puede controlar. El PC te pedirá permiso.", 13f, Color.parseColor("#AAAAAA")))
+        panel.addView(label("El PC te pedirá permiso cada vez.", 13f, Color.parseColor("#AAAAAA")))
         panel.addView(label("Pantalla", 13f, Color.parseColor("#AAAAAA")).also { it.setPadding(0, 20, 0, 4) })
         monRow = LinearLayout(this)
         monRow.orientation = LinearLayout.HORIZONTAL
@@ -106,10 +118,19 @@ class ScreenViewActivity : ComponentActivity(), SurfaceHolder.Callback {
             override fun onStopTrackingTouch(sb: SeekBar?) { getSharedPreferences("boya_scr", MODE_PRIVATE).edit().putInt("fps", fps).apply() }
         })
         panel.addView(bar, LinearLayout.LayoutParams(720, LinearLayout.LayoutParams.WRAP_CONTENT))
+        ctlBox = CheckBox(this)
+        ctlBox.text = "Controlar también el ratón y el teclado"
+        ctlBox.setTextColor(Color.WHITE)
+        ctlBox.isEnabled = false
+        ctlBox.setOnCheckedChangeListener { _, v -> if (ctlBox.isEnabled) getSharedPreferences("boya_scr", MODE_PRIVATE).edit().putBoolean("ctl", v).apply() }
+        panel.addView(ctlBox, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).also { it.setMargins(0, 16, 0, 0) })
+        ctlNote = label("", 12f, Color.parseColor("#AAAAAA"))
+        panel.addView(ctlNote)
         val go = Button(this)
         go.text = "Ver"
         go.isAllCaps = false
-        go.setOnClickListener { begin() }
+        go.filterTouchesWhenObscured = true   // que otra app no pueda engañarte poniéndose encima
+        go.setOnClickListener { if (ctlBox.isEnabled && ctlBox.isChecked) confirmUser() else begin(false) }
         panel.addView(go)
         status = label("", 13f, Color.parseColor("#FFCC66"))
         status.setPadding(0, 16, 0, 0)
@@ -130,7 +151,10 @@ class ScreenViewActivity : ComponentActivity(), SurfaceHolder.Callback {
         clp.gravity = Gravity.TOP or Gravity.END
         clp.setMargins(16, 16, 16, 16)
         root.addView(closeBtn, clp)
+        overlay = ControlOverlay(this, root, surface) { closeBtn.visibility = if (running) View.VISIBLE else View.GONE }
         setContentView(root)
+        ViewCompat.setOnApplyWindowInsetsListener(root) { _, i -> overlay.keyboard(i.getInsets(WindowInsetsCompat.Type.ime()).bottom); i }
+        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)   // la pantalla del PC no se queda en «apps recientes»
         paintChoices()
         loadScreens()
     }
@@ -162,6 +186,10 @@ class ScreenViewActivity : ComponentActivity(), SurfaceHolder.Callback {
             runOnUiThread {
                 if (r == null || r.code != 200 || j == null) { status.text = "No se puede hablar con el PC. ¿Está Boya abierta en el mismo Wi-Fi?"; return@runOnUiThread }
                 if (!j.optBoolean("on", true)) { status.text = "El PC no deja ver su pantalla (ajuste en Boya → Ajustes → Móvil)."; return@runOnUiThread }
+                val can = j.optBoolean("ctl", false)
+                ctlNote.text = if (can) "Te pedirá la huella o el PIN del móvil." else "Para controlar, actívalo en el PC: Boya → Ajustes → Boya Móvil."
+                ctlBox.isChecked = can && getSharedPreferences("boya_scr", MODE_PRIVATE).getBoolean("ctl", false)
+                ctlBox.isEnabled = can
                 val arr = j.optJSONArray("screens")
                 monRow.removeAllViews()
                 monBtns.clear()
@@ -190,11 +218,32 @@ class ScreenViewActivity : ComponentActivity(), SurfaceHolder.Callback {
 
     private fun stopAll() {
         running = false
+        if (overlay.running) overlay.stop()
         val s = stream
         if (s != null) Thread { s.close() }.start()   // despierta al hilo que espera datos (cerrar es red: fuera del hilo principal)
     }
 
-    private fun begin() {
+    /** Antes de controlar el PC hay que demostrar que eres tú: huella, cara o PIN del móvil. */
+    private fun confirmUser() {
+        val km = getSystemService(KEYGUARD_SERVICE) as KeyguardManager
+        if (!km.isDeviceSecure) { status.text = "Pon un bloqueo de pantalla (PIN o huella) en el móvil para poder controlar el PC."; return }
+        if (Build.VERSION.SDK_INT >= 30) {
+            BiometricPrompt.Builder(this)
+                .setTitle("Controlar el PC")
+                .setSubtitle("Confirma que eres tú")
+                .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.DEVICE_CREDENTIAL)
+                .build()
+                .authenticate(CancellationSignal(), mainExecutor, object : BiometricPrompt.AuthenticationCallback() {
+                    override fun onAuthenticationSucceeded(r: BiometricPrompt.AuthenticationResult?) { begin(true) }
+                    override fun onAuthenticationError(code: Int, msg: CharSequence?) { status.text = "Sin confirmar que eres tú no se puede controlar." }
+                })
+        } else {
+            @Suppress("DEPRECATION") val i = km.createConfirmDeviceCredentialIntent("Controlar el PC", "Confirma que eres tú")
+            if (i != null) unlock.launch(i)
+        }
+    }
+
+    private fun begin(ctl: Boolean) {
         if (running) return
         if (worker?.isAlive == true) { status.text = "Cerrando la sesión anterior… prueba en unos segundos."; return }
         running = true
@@ -204,7 +253,7 @@ class ScreenViewActivity : ComponentActivity(), SurfaceHolder.Callback {
         val m = mon
         val quality = q
         val f = fps
-        worker = Thread { session(app, sid, m, quality, f) }.also { it.start() }
+        worker = Thread { session(app, sid, m, quality, f, ctl) }.also { it.start() }
     }
 
     private fun randomSid(): String {
@@ -215,10 +264,10 @@ class ScreenViewActivity : ComponentActivity(), SurfaceHolder.Callback {
 
     private fun fail(msg: String) {
         running = false
-        runOnUiThread { status.text = msg; panelHost.visibility = View.VISIBLE; closeBtn.visibility = View.GONE }
+        runOnUiThread { if (overlay.running) overlay.stop(); status.text = msg; panelHost.visibility = View.VISIBLE; closeBtn.visibility = View.GONE }
     }
 
-    private fun session(app: android.content.Context, sid: String, mon: Int, quality: String, fps: Int) {
+    private fun session(app: android.content.Context, sid: String, mon: Int, quality: String, fps: Int, ctl: Boolean) {
         var codec: MediaCodec? = null
         var started = false
         try {
@@ -226,7 +275,7 @@ class ScreenViewActivity : ComponentActivity(), SurfaceHolder.Callback {
             val t0 = System.currentTimeMillis()
             var cfg: JSONObject? = null
             while (running) {
-                val r = Remote.request(app, JSONObject().put("type", "scr-start").put("sid", sid).put("mon", mon).put("q", quality).put("fps", fps).put("name", Device.name(this)))
+                val r = Remote.request(app, JSONObject().put("type", "scr-start").put("sid", sid).put("mon", mon).put("q", quality).put("fps", fps).put("ctl", ctl).put("name", Device.name(this)))
                 val j = r?.json
                 if (r == null || r.code != 200 || j == null) { fail("No se puede hablar con el PC."); return }
                 started = true
@@ -250,6 +299,7 @@ class ScreenViewActivity : ComponentActivity(), SurfaceHolder.Callback {
             while ((sh == null || !sh.surface.isValid) && waited < 5000 && running) { Thread.sleep(50); waited += 50; sh = holder }
             if (sh == null || !sh.surface.isValid) { fail("No hay superficie para el vídeo."); return }
             runOnUiThread { fit(w, h); panelHost.visibility = View.GONE; closeBtn.visibility = View.VISIBLE; displayRate(fps) }
+            if (cfg.optBoolean("ctl", false)) control(app, sid) else if (ctl) runOnUiThread { Toast.makeText(this, "En el PC han elegido «Solo ver».", Toast.LENGTH_LONG).show() }
             if (playStream(app, sid, mime, w, h, sh.surface, fps)) return
             // El PC tiene una Boya anterior a la 0.37: se sigue pidiendo imagen a imagen
             val fmt = MediaFormat.createVideoFormat(mime, w, h)
@@ -314,6 +364,22 @@ class ScreenViewActivity : ComponentActivity(), SurfaceHolder.Callback {
             try { codec?.release() } catch (e: Exception) { }
             if (started) try { Remote.request(app, JSONObject().put("type", "scr-stop").put("sid", sid)) } catch (e: Exception) { }
         }
+    }
+
+    /** Abre la conexión de control. Si se corta no se reintenta: habría que volver a aceptarlo en el PC. */
+    private fun control(app: android.content.Context, sid: String) {
+        Thread({
+            try {
+                val t = Remote.ctlReq(app, sid)
+                val code = t?.up?.connect(t.host, t.port, t.sealed) ?: 0
+                if (t == null || code != 101) { t?.up?.close(); throw IOException("HTTP $code") }
+                lateinit var l: ControlLink
+                l = ControlLink(t.up) { e -> runOnUiThread { if (e == ControlLink.ON) { if (running) { closeBtn.visibility = View.GONE; overlay.start(l) } else l.stop() } else overlay.event(e) } }
+                l.start()
+            } catch (e: Exception) {
+                runOnUiThread { Toast.makeText(this, "No se pudo empezar a controlar. Sigues viendo la pantalla.", Toast.LENGTH_LONG).show() }
+            }
+        }, "boya-control").start()
     }
 
     /** Conexión continua. Devuelve false solo si el PC no la conoce (Boya antigua). */

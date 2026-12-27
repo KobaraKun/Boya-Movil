@@ -16,7 +16,7 @@ import javax.crypto.spec.SecretKeySpec
  * Conexión para enseñar la pantalla del móvil en el PC: sube vídeo y a la vez recibe avisos (dame una imagen completa, se cerró la ventana).
  * Registros [largo u32][nonce 12][AES-256-GCM]; cada sentido y cada sesión llevan su propia etiqueta y los números solo pueden crecer.
  */
-class ScreenUp(key: ByteArray, sid: String) {
+class ScreenUp(key: ByteArray, sid: String, up: Char = 'u', down: Char = 'd') {
     companion object {
         const val FRAME = 1
         const val KEY = 2
@@ -28,8 +28,8 @@ class ScreenUp(key: ByteArray, sid: String) {
     private val spec = SecretKeySpec(key, "AES")
     private val enc = Cipher.getInstance("AES/GCM/NoPadding")
     private val dec = Cipher.getInstance("AES/GCM/NoPadding")
-    private val aadUp = "boya-v1-u|$sid".toByteArray(Charsets.UTF_8)
-    private val aadDown = "boya-v1-d|$sid".toByteArray(Charsets.UTF_8)
+    private val aadUp = "boya-v1-$up|$sid".toByteArray(Charsets.UTF_8)
+    private val aadDown = "boya-v1-$down|$sid".toByteArray(Charsets.UTF_8)
     private val rnd = SecureRandom()
     private val sock = Socket()
     private var out: OutputStream? = null

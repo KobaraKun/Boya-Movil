@@ -4,6 +4,8 @@ App de Android que manda los avisos del móvil a la isla de **Boya** (en tu PC),
 
 > Aviso honesto: este proyecto está escrito pero **no se ha podido compilar ni probar en un móvil** donde se creó. El protocolo y el cifrado sí están probados contra el receptor de Boya (con un cliente Java equivalente). Si la compilación de GitHub da algún error la primera vez, pásaselo a Claude tal cual.
 
+**Versión 1.19.0** (necesita Boya 0.40 en el PC, con el control encendido en sus Ajustes): **controlar el PC** mientras ves su pantalla. Marca «Controlar también el ratón y el teclado», confirma con la huella o el PIN y acéptalo en el PC. Tocar es clic, mantener es clic derecho, mantener y arrastrar selecciona, deslizar es la rueda y dos dedos amplían. El S Pen mueve el ratón al acercarlo. El teclado lleva encima Esc, Tab, Ctrl, Alt, Mayús, Win, Supr y flechas. Si alguien usa el PC, el móvil queda en pausa; al salir de la app se corta.
+
 **Versión 1.18.0** (necesita Boya 0.39 en el PC): **enseñar la pantalla del móvil en el PC**. Desde «Enseñar mi móvil al PC» o tocando el aviso cuando el PC lo pide: eliges calidad (720, 1080 o 1440) y FPS, Android pide permiso cada vez y un aviso fijo deja parar cuando quieras. Las apps protegidas salen en negro.
 **Versión 1.17.0** (necesita Boya 0.37 en el PC; con una anterior funciona como antes): la **pantalla del PC se ve más fluida**. Conexión continua en vez de una petición por imagen, cada imagen se pinta a su hora aunque el Wi-Fi las traiga a golpes, y el móvil sube su frecuencia de pantalla si hace falta. En Boya sale el nombre del móvil en vez del modelo.
 **Versión 1.16.0** (necesita Boya 0.34 en el PC): al ver la pantalla del PC hay un deslizador de **Fluidez de 10 a 120 FPS**.

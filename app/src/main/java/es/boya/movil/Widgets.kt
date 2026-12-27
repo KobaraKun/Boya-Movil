@@ -194,7 +194,7 @@ object Widgets {
         rv.setTextViewText(R.id.w_artist, if (has) st.optString("artist", "") else "")
         loadArt(ctx, Store(ctx))
         val a = art
-        if (has && a != null && artKey == st.optString("artKey", "")) rv.setImageViewBitmap(R.id.w_art, rounded(a, if (small) 240 else 400, if (small) 0.24f else 0.115f))
+        if (has && a != null && artKey == st.optString("artKey", "")) rv.setImageViewBitmap(R.id.w_art, rounded(a, if (small) 340 else 540, if (small) 0.19f else 0.115f))
         else rv.setImageViewResource(R.id.w_art, R.drawable.ic_w_art)
         rv.setImageViewResource(R.id.w_play, if (playing) R.drawable.ic_w_pause_d else R.drawable.ic_w_play_d)
         rv.setOnClickPendingIntent(R.id.w_prev, tap(ctx, ACT_PREV, 1))
@@ -223,6 +223,6 @@ object Widgets {
         val temp = n("temp")
         rv.setTextViewText(R.id.n_ram, if (used > 0) String.format(java.util.Locale.getDefault(), "%.1f GB", used) else "")
         rv.setTextViewText(R.id.n_gpu, if (temp > 0) "$temp °C" else "")
-        rv.setTextViewText(R.id.n_bat, if (bat < 0) "" else if (st.optBoolean("chg", false)) "Cargando" else "En batería")
+        rv.setTextViewText(R.id.n_bat, if (bat < 0) "" else if (st.optBoolean("chg", false)) "Cargando" else "Sin enchufar")
     }
 }

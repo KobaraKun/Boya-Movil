@@ -3,10 +3,13 @@ package es.boya.movil
 import android.graphics.Color
 import android.media.MediaCodec
 import android.media.MediaFormat
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.util.Base64
 import android.view.Gravity
+import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.View
@@ -22,7 +25,10 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import org.json.JSONObject
+import java.io.IOException
+import java.security.GeneralSecurityException
 import java.security.SecureRandom
+import java.util.concurrent.Executors
 
 /** Ver la pantalla del PC: el PC captura y codifica (H.264), el móvil pide los fotogramas por el enlace cifrado y los decodifica en una SurfaceView. Solo ver. */
 class ScreenViewActivity : ComponentActivity(), SurfaceHolder.Callback {
@@ -36,6 +42,7 @@ class ScreenViewActivity : ComponentActivity(), SurfaceHolder.Callback {
 
     @Volatile private var running = false
     @Volatile private var holder: SurfaceHolder? = null
+    @Volatile private var stream: ScreenStream? = null
     private var worker: Thread? = null
     private var q = "mid"
     private var mon = 0
@@ -182,10 +189,15 @@ class ScreenViewActivity : ComponentActivity(), SurfaceHolder.Callback {
     override fun onStop() { super.onStop(); stopAll(); panelHost.visibility = View.VISIBLE; closeBtn.visibility = View.GONE }
     override fun onDestroy() { stopAll(); super.onDestroy() }
 
-    private fun stopAll() { running = false }
+    private fun stopAll() {
+        running = false
+        val s = stream
+        if (s != null) Thread { s.close() }.start()   // despierta al hilo que espera datos (cerrar es red: fuera del hilo principal)
+    }
 
     private fun begin() {
         if (running) return
+        if (worker?.isAlive == true) { status.text = "Cerrando la sesión anterior… prueba en unos segundos."; return }
         running = true
         status.text = "Pidiendo la pantalla al PC…"
         val app = applicationContext
@@ -215,7 +227,7 @@ class ScreenViewActivity : ComponentActivity(), SurfaceHolder.Callback {
             val t0 = System.currentTimeMillis()
             var cfg: JSONObject? = null
             while (running) {
-                val r = Remote.request(app, JSONObject().put("type", "scr-start").put("sid", sid).put("mon", mon).put("q", quality).put("fps", fps).put("name", Build.MODEL))
+                val r = Remote.request(app, JSONObject().put("type", "scr-start").put("sid", sid).put("mon", mon).put("q", quality).put("fps", fps).put("name", deviceName()))
                 val j = r?.json
                 if (r == null || r.code != 200 || j == null) { fail("No se puede hablar con el PC."); return }
                 started = true
@@ -238,7 +250,9 @@ class ScreenViewActivity : ComponentActivity(), SurfaceHolder.Callback {
             var waited = 0
             while ((sh == null || !sh.surface.isValid) && waited < 5000 && running) { Thread.sleep(50); waited += 50; sh = holder }
             if (sh == null || !sh.surface.isValid) { fail("No hay superficie para el vídeo."); return }
-            runOnUiThread { fit(w, h); panelHost.visibility = View.GONE; closeBtn.visibility = View.VISIBLE }
+            runOnUiThread { fit(w, h); panelHost.visibility = View.GONE; closeBtn.visibility = View.VISIBLE; displayRate(fps) }
+            if (playStream(app, sid, mime, w, h, sh.surface, fps)) return
+            // El PC tiene una Boya anterior a la 0.37: se sigue pidiendo imagen a imagen
             val fmt = MediaFormat.createVideoFormat(mime, w, h)
             if (Build.VERSION.SDK_INT >= 30) fmt.setInteger(MediaFormat.KEY_LOW_LATENCY, 1)
             fmt.setInteger(MediaFormat.KEY_PRIORITY, 0)
@@ -302,6 +316,88 @@ class ScreenViewActivity : ComponentActivity(), SurfaceHolder.Callback {
             if (started) try { Remote.request(app, JSONObject().put("type", "scr-stop").put("sid", sid)) } catch (e: Exception) { }
         }
     }
+
+    /** Conexión continua. Devuelve false solo si el PC no la conoce (Boya antigua). */
+    private fun playStream(app: android.content.Context, sid: String, mime: String, w: Int, h: Int, surface: Surface, fps: Int): Boolean {
+        val wifi = lowLatencyWifi(app)
+        var player: ScreenPlayer? = null
+        val stats = Executors.newSingleThreadExecutor()
+        try {
+            var first = true
+            var lostAt = 0L
+            while (running) {
+                val q = Remote.streamReq(app, sid)
+                if (q == null) { fail("No se puede hablar con el PC."); return true }
+                stream = q.stream
+                try {
+                    val code = q.stream.open(q.host, q.port, q.sealed)
+                    if (code != 200) {
+                        if (first && code == 400) return false
+                        if (code == 400) { fail("El PC dejó de compartir la pantalla."); return true }
+                        throw IOException("HTTP $code")
+                    }
+                    first = false
+                    val p = player ?: ScreenPlayer(mime, w, h, surface, fps).also { player = it }
+                    p.needKey()
+                    var statAt = System.nanoTime()
+                    while (running) {
+                        val r = q.stream.read()
+                        lostAt = 0L
+                        if (r.type == ScreenStream.END) { fail("El PC dejó de compartir la pantalla."); return true }
+                        if (r.type == ScreenStream.FRAME || r.type == ScreenStream.KEY) p.feed(r)
+                        p.error?.let { fail("Error al mostrar el vídeo: $it"); return true }
+                        val dt = System.nanoTime() - statAt
+                        if (r.seq > 0 && dt > 1_000_000_000L) {
+                            statAt = System.nanoTime()
+                            val s = p.stats()
+                            val j = JSONObject().put("type", "scr-stat").put("sid", sid).put("fps", Math.round(s[0] * 1e9 / dt)).put("lat", s[1]).put("drop", s[2]).put("seq", r.seq)
+                            stats.execute { try { Remote.request(app, j) } catch (e: Exception) { } }
+                        }
+                    }
+                } catch (e: IOException) {
+                    q.stream.close()
+                } catch (e: GeneralSecurityException) {
+                    q.stream.close()
+                }
+                if (!running) return true
+                // corte de Wi-Fi: se reintenta unos segundos
+                val now = System.currentTimeMillis()
+                if (lostAt == 0L) lostAt = now
+                if (now - lostAt > 8000) { fail("Se perdió la conexión con el PC."); return true }
+                Thread.sleep(400)
+            }
+            return true
+        } finally {
+            stream?.close()
+            stream = null
+            stats.shutdown()
+            player?.release()
+            try { if (wifi != null && wifi.isHeld) wifi.release() } catch (e: Exception) { }
+        }
+    }
+
+    /** Pide al Wi-Fi que no ahorre energía mientras se ve la pantalla: el ahorro junta los paquetes y da tirones. */
+    private fun lowLatencyWifi(app: android.content.Context): WifiManager.WifiLock? = try {
+        val wm = app.getSystemService(WIFI_SERVICE) as WifiManager
+        val mode = if (Build.VERSION.SDK_INT >= 29) WifiManager.WIFI_MODE_FULL_LOW_LATENCY else WifiManager.WIFI_MODE_FULL_HIGH_PERF
+        wm.createWifiLock(mode, "boya:pantalla").also { it.setReferenceCounted(false); it.acquire() }
+    } catch (e: Exception) { null }
+
+    /** Elige la frecuencia de pantalla más baja que llegue a los FPS pedidos (o la más alta que haya). */
+    private fun displayRate(fps: Int) {
+        try {
+            @Suppress("DEPRECATION") val d = windowManager.defaultDisplay
+            val cur = d.mode
+            val modes = d.supportedModes.filter { it.physicalWidth == cur.physicalWidth && it.physicalHeight == cur.physicalHeight }
+            val m = modes.filter { it.refreshRate >= fps - 1f }.minByOrNull { it.refreshRate } ?: modes.maxByOrNull { it.refreshRate } ?: return
+            val lp = window.attributes
+            lp.preferredDisplayModeId = m.modeId
+            window.attributes = lp
+        } catch (e: Exception) { }
+    }
+
+    /** El nombre que le has puesto al móvil («Galaxy S25 Ultra»), o el modelo si no hay. */
+    private fun deviceName(): String = try { Settings.Global.getString(contentResolver, "device_name")?.trim()?.take(40)?.ifEmpty { null } } catch (e: Exception) { null } ?: Build.MODEL
 
     /** Ajusta la superficie a la proporción del vídeo, centrada. */
     private fun fit(w: Int, h: Int) {

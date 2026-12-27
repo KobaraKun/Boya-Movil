@@ -127,6 +127,17 @@ object Remote {
         return r
     }
 
+    /** Prepara la conexión continua de vídeo con el PC activo: (flujo, dirección, puerto, petición cifrada). */
+    class StreamReq(val stream: ScreenStream, val host: String, val port: Int, val sealed: String)
+
+    fun streamReq(app: Context, sid: String): StreamReq? {
+        val store = Store(app)
+        if (!store.linked || store.lastHost.isEmpty()) return null
+        val key = try { Crypto.keyBytes(store.key) } catch (e: Exception) { return null }
+        val j = JSONObject().put("type", "scr-stream").put("sid", sid).put("id", UUID.randomUUID().toString()).put("v", 1).put("t", System.currentTimeMillis())
+        return StreamReq(ScreenStream(key, sid), store.lastHost, store.port, Crypto.seal(key, j.toString(), Crypto.AAD_REQ))
+    }
+
     private fun handle(r: Net.Result?, full: Boolean) {
         if (r == null) { error = "Primero vincula el PC."; return }
         val j = r.json

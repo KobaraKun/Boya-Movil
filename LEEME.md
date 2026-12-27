@@ -4,6 +4,7 @@ App de Android que manda los avisos del móvil a la isla de **Boya** (en tu PC),
 
 > Aviso honesto: este proyecto está escrito pero **no se ha podido compilar ni probar en un móvil** donde se creó. El protocolo y el cifrado sí están probados contra el receptor de Boya (con un cliente Java equivalente). Si la compilación de GitHub da algún error la primera vez, pásaselo a Claude tal cual.
 
+**Versión 1.17.0** (necesita Boya 0.37 en el PC; con una anterior funciona como antes): la **pantalla del PC se ve más fluida**. Conexión continua en vez de una petición por imagen, cada imagen se pinta a su hora aunque el Wi-Fi las traiga a golpes, y el móvil sube su frecuencia de pantalla si hace falta. En Boya sale el nombre del móvil en vez del modelo.
 **Versión 1.16.0** (necesita Boya 0.34 en el PC): al ver la pantalla del PC hay un deslizador de **Fluidez de 10 a 120 FPS**.
 **Versión 1.15.0** (necesita Boya 0.33 en el PC): **Ver la pantalla del PC** (solo ver): eliges pantalla y calidad, aceptas en el PC y se ve en el móvil en horizontal. Para dejar de ver, «Cerrar».
 **Versión 1.14.0** (necesita Boya 0.32 en el PC): en «Control remoto» hay **Energía del PC**: Bloquear, Suspender y Apagar en 1 min / 15 / 30 / 60 / 120 min, con aviso de apagado programado y botón para cancelarlo. Arreglos: el escaneo de la red para encontrar el PC no funcionaba y una segunda descarga/envío ya no corta la primera.

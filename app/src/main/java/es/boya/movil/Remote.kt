@@ -97,7 +97,7 @@ object Remote {
         400 -> "Este Boya no admite el control remoto. Actualiza Boya en el PC (0.15 o superior)."
         401 -> "El PC no reconoce la clave. Vuelve a vincular."
         429 -> "El PC está ocupado. Inténtalo de nuevo en un momento."
-        else -> "No encuentro el PC en la red. ¿Está Boya abierto y los dos en la misma red?"
+        else -> "No encuentro el PC en la red. ¿Está Boya abierta y los dos en la misma red?"
     }
 
     /** Pide el esquema y los valores actuales. */

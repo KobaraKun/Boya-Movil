@@ -106,7 +106,7 @@ object Sender {
             }
             429 -> return Triple(NETWORK, r.host, "")
         }
-        if (report) Status.error = "No encuentro el PC en la red. ¿Está Boya abierto y los dos en el mismo Wi-Fi?"
+        if (report) Status.error = "No encuentro el PC en la red. ¿Está Boya abierta y los dos en el mismo Wi-Fi?"
         return Triple(NETWORK, "", "")
     }
 

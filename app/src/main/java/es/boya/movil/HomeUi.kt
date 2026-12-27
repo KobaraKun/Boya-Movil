@@ -9,10 +9,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -23,9 +25,11 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -41,10 +45,17 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /** Piezas de la pantalla principal: cabecera, conexión, cuadros de funciones y lista de ajustes. */
+
+/** Material separa las letras y las líneas de más para textos tan cortos. */
+@Composable
+internal fun Compact(content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.copy(letterSpacing = 0.sp, lineHeight = TextUnit.Unspecified), content = content)
+}
 
 @Composable
 private fun dark(): Boolean = MaterialTheme.colorScheme.background.luminance() < 0.5f
@@ -143,13 +154,13 @@ internal fun Tile(title: String, sub: String, @DrawableRes icon: Int, color: Col
 @Composable
 internal fun Tiles(online: Boolean, onView: () -> Unit, onShow: () -> Unit, onLive: () -> Unit, onTune: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(bottom = 12.dp).alpha(if (online) 1f else 0.5f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Tile("Ver el PC", "Pantalla, ratón y teclado", R.drawable.ic_h_pc, MaterialTheme.colorScheme.primary, true, Modifier.weight(1f), onView)
-            Tile("Enseñar mi móvil", "En una ventana del PC", R.drawable.ic_h_show, MaterialTheme.colorScheme.primary, false, Modifier.weight(1f), onShow)
+        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {   // los dos cuadros, igual de altos
+            Tile("Ver el PC", "Verlo y controlarlo", R.drawable.ic_h_pc, MaterialTheme.colorScheme.primary, true, Modifier.weight(1f).fillMaxHeight(), onView)
+            Tile("Enseñar mi móvil", "En una ventana del PC", R.drawable.ic_h_show, MaterialTheme.colorScheme.primary, false, Modifier.weight(1f).fillMaxHeight(), onShow)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Tile("Equipo en vivo", "Procesador, memoria…", R.drawable.ic_h_live, okColor(), false, Modifier.weight(1f), onLive)
-            Tile("Ajustes del PC", "Cambiar Boya desde aquí", R.drawable.ic_h_tune, blueColor(), false, Modifier.weight(1f), onTune)
+        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {   // los dos cuadros, igual de altos
+            Tile("Equipo en vivo", "Procesador, memoria…", R.drawable.ic_h_live, okColor(), false, Modifier.weight(1f).fillMaxHeight(), onLive)
+            Tile("Ajustes del PC", "Opciones de Boya", R.drawable.ic_h_tune, blueColor(), false, Modifier.weight(1f).fillMaxHeight(), onTune)
         }
     }
 }

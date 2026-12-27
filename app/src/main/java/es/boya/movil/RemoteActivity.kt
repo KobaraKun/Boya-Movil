@@ -112,6 +112,7 @@ class RemoteActivity : ComponentActivity() {
 private fun RemoteScreen(linked: Boolean, onSave: () -> Unit, onLoad: () -> Unit) {
     val bars = WindowInsets.systemBars.asPaddingValues()
     val ctx = LocalContext.current
+    Box(Modifier.fillMaxSize()) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = bars.calculateTopPadding() + 12.dp, bottom = bars.calculateBottomPadding() + 32.dp),
@@ -160,6 +161,8 @@ private fun RemoteScreen(linked: Boolean, onSave: () -> Unit, onLoad: () -> Unit
             }
             item { Note("Los atajos, los repositorios de actualización, las rutas de apps y la clave del enlace solo se cambian en el PC.") }
         }
+    }
+    StatusScrim()
     }
 }
 

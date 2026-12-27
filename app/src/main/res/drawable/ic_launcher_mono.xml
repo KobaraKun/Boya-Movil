@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- El mismo dibujo que build/icon.png de Boya para PC (512 px), a los 72 dp visibles del icono -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:scaleX="0.140625" android:scaleY="0.140625" android:translateX="18" android:translateY="18">
+        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="14" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M149,171h214a55,55 0 0 1 55,55v0a55,55 0 0 1 -55,55h-214a55,55 0 0 1 -55,-55v-0a55,55 0 0 1 55,-55z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M136.5,226a25.5,25.5 0 1 0 51.0,0a25.5,25.5 0 1 0 -51.0,0z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M230,209h111a17,17 0 0 1 17,17v0a17,17 0 0 1 -17,17h-111a17,17 0 0 1 -17,-17v-0a17,17 0 0 1 17,-17z" />
+        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="20" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M60,358Q124,307 188,358Q252,409 316,358Q380,307 444,358" />
+        <path android:strokeAlpha="0.6" android:strokeColor="#FFFFFFFF" android:strokeWidth="16" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M111,418Q162,383.5 213,418Q264,452.5 315,418Q366,383.5 417,418" />
+    </group>
+</vector>

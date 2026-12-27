@@ -160,6 +160,7 @@ class LiveActivity : ComponentActivity() {
     @Composable
     private fun LiveScreen(cells: List<Cell>, status: String, ok: Boolean) {
         val bars = WindowInsets.systemBars.asPaddingValues()
+        Box(Modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = bars.calculateTopPadding() + 12.dp, bottom = bars.calculateBottomPadding() + 32.dp),
@@ -188,6 +189,8 @@ class LiveActivity : ComponentActivity() {
                 }
             }
             if (cells.isEmpty()) item { Text("Esperando los datos del PC…", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp) }
+        }
+        StatusScrim()
         }
     }
 

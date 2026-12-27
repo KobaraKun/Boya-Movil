@@ -1,15 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <!-- cápsula tipo isla -->
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M30,44h48a10,10 0,0 1,10 10v0a10,10 0,0 1,-10 10H30a10,10 0,0 1,-10 -10v0a10,10 0,0 1,10 -10z" />
-    <!-- punto de aviso -->
-    <path
-        android:fillColor="#8B5CF6"
-        android:pathData="M34,54m-6,0a6,6 0,1 1,12 0a6,6 0,1 1,-12 0" />
+<!-- El mismo dibujo que build/icon.png de Boya para PC (512 px), a los 72 dp visibles del icono -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:scaleX="0.140625" android:scaleY="0.140625" android:translateX="18" android:translateY="18">
+        <path android:fillColor="#000000" android:pathData="M149,171h214a55,55 0 0 1 55,55v0a55,55 0 0 1 -55,55h-214a55,55 0 0 1 -55,-55v-0a55,55 0 0 1 55,-55z" />
+        <path android:strokeColor="#3A3A4C" android:strokeWidth="8" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M149,171h214a55,55 0 0 1 55,55v0a55,55 0 0 1 -55,55h-214a55,55 0 0 1 -55,-55v-0a55,55 0 0 1 55,-55z" />
+        <path android:fillColor="#7C5CFF" android:pathData="M136.5,226a25.5,25.5 0 1 0 51.0,0a25.5,25.5 0 1 0 -51.0,0z" />
+        <path android:fillColor="#D9D9D9" android:pathData="M230,209h111a17,17 0 0 1 17,17v0a17,17 0 0 1 -17,17h-111a17,17 0 0 1 -17,-17v-0a17,17 0 0 1 17,-17z" />
+        <path android:strokeColor="#3B82F6" android:strokeWidth="20" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M60,358Q124,307 188,358Q252,409 316,358Q380,307 444,358" />
+        <path android:strokeColor="#274A89" android:strokeWidth="16" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M111,418Q162,383.5 213,418Q264,452.5 315,418Q366,383.5 417,418" />
+    </group>
 </vector>

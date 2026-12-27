@@ -2,7 +2,6 @@ package es.boya.movil
 
 import android.Manifest
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -14,11 +13,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -64,7 +58,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -95,6 +88,7 @@ class MainActivity : ComponentActivity() {
     private var blocked by mutableStateOf<Set<String>>(emptySet())
     private var listenerOn by mutableStateOf(false)
     private var msg by mutableStateOf("")
+    private var checking by mutableStateOf(false)
     private var paste by mutableStateOf("")
 
     private var apps by mutableStateOf<List<AppItem>>(emptyList())
@@ -134,6 +128,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         refresh()
+        if (linked && (Status.error.isNotEmpty() || Status.lastOk == 0L)) check()   // que no se quede un «sin conexión» viejo
     }
 
     private fun refresh() {
@@ -150,6 +145,21 @@ class MainActivity : ComponentActivity() {
         blocked = store.blocked
         listenerOn = NotificationManagerCompat.getEnabledListenerPackages(this).contains(packageName)
     }
+
+    /** Pregunta al PC activo si está ahí. Boya no enseña nada en el PC al recibirlo. */
+    private fun check() {
+        if (checking) return
+        val ps = store.pcs.filter { it.valid }
+        val pc = ps.firstOrNull { it.id == store.activeId } ?: ps.firstOrNull() ?: return
+        checking = true
+        Sender.pingAsync(Pairing.Data(pc.hostList, pc.port, pc.key, pc.name)) { err, host ->
+            checking = false
+            if (err == null) store.updatePc(pc.id, host, "")
+            refresh()
+        }
+    }
+
+    private fun go(c: Class<*>) = startActivity(Intent(this, c))
 
     private fun loadApps() {
         Thread {
@@ -264,44 +274,35 @@ class MainActivity : ComponentActivity() {
         val shown = apps.filter { filter.isBlank() || it.label.contains(filter.trim(), ignoreCase = true) }
         var appsOpen by rememberSaveable { mutableStateOf(false) }
         val bars = WindowInsets.systemBars.asPaddingValues()
-        val pcLabel = pcName.ifEmpty { "el PC" }
+        Box(Modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = bars.calculateTopPadding() + 12.dp, bottom = bars.calculateBottomPadding() + 32.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = bars.calculateTopPadding() + 14.dp, bottom = bars.calculateBottomPadding() + 32.dp)
         ) {
-            item { Header(versionName()) }
-            item {
-                val tone = when {
-                    !linked -> Tone.IDLE
-                    Status.error.isNotEmpty() -> Tone.BAD
-                    Status.lastOk > 0 -> Tone.OK
-                    else -> Tone.WARN
-                }
-                val title = when (tone) {
-                    Tone.IDLE -> "Sin vincular"
-                    Tone.BAD -> "Sin conexión con $pcLabel"
-                    Tone.OK -> "Conectado con $pcLabel"
-                    else -> "Vinculado con $pcLabel"
-                }
-                val sub = when (tone) {
-                    Tone.IDLE -> "Escanea el QR que te muestra Boya en el PC para empezar."
-                    Tone.BAD -> Status.error
-                    Tone.OK -> "Último envío a las ${clock(Status.lastOk)}"
-                    else -> "Esperando el primer aviso."
-                }
-                HeroCard(tone, title, sub) {
-                    Primary(if (linked) "Vincular otro PC" else "Escanear QR de Boya") { scan() }
+            item(key = "s:head") { HomeHeader() }
+            item(key = "s:conn") {
+                val err = Status.error
+                val title = if (linked) pcName.ifEmpty { "Tu PC" } else "Sin vincular"
+                val actions: @Composable () -> Unit = {
+                    if (!linked) Primary("Escanear QR de Boya") { scan() }
+                    else if (err.isNotEmpty()) Primary(if (checking) "Buscando el PC…" else "Reintentar", enabled = !checking) { check() }
                     if (msg.isNotEmpty()) Banner(msg, Tone.INFO)
                 }
+                when {
+                    !linked -> ConnCard(MaterialTheme.colorScheme.primary, R.drawable.ic_h_link, title, "Escanea el QR que te muestra Boya en el PC para empezar.", "", actions)
+                    err.isNotEmpty() -> ConnCard(MaterialTheme.colorScheme.error, R.drawable.ic_h_pc_off, title, err, "", actions)
+                    Status.lastOk > 0 -> ConnCard(okColor(), R.drawable.ic_h_pc, title, "Última conexión a las ${clock(Status.lastOk)}", "Conectado", actions)
+                    else -> ConnCard(warnColor(), R.drawable.ic_h_pc, title, if (checking) "Buscando el PC…" else "Esperando el primer aviso.", "Vinculado", actions)
+                }
             }
-            if (linked) item { Soft("Equipo en vivo: procesador, memoria y gráficas") { startActivity(Intent(this@MainActivity, LiveActivity::class.java)) } }
-            if (linked) item { Soft("Ver la pantalla del PC") { startActivity(Intent(this@MainActivity, ScreenViewActivity::class.java)) } }
-            if (linked) item { Soft("Enseñar mi móvil al PC") { startActivity(Intent(this@MainActivity, ScreenShareActivity::class.java)) } }
-            if (linked) item { Primary("Control remoto: ajustes de Boya en el PC") { startActivity(Intent(this@MainActivity, RemoteActivity::class.java)) } }
-            if (linked && !listenerOn) item { Banner("Falta dar acceso a las notificaciones: sin él no se puede enviar nada. Ábrelo en «Permisos».", Tone.WARN) }
-            item {
-                Section("Vinculación", if (linked) "Vinculado con $pcLabel" else "Sin vincular", startOpen = !linked) {
+            if (linked) item(key = "s:tiles") {
+                Tiles(Status.error.isEmpty(), { go(ScreenViewActivity::class.java) }, { go(ScreenShareActivity::class.java) }, { go(LiveActivity::class.java) }, { go(RemoteActivity::class.java) })
+            }
+            if (linked && !listenerOn) item(key = "s:warn") { Box(Modifier.padding(bottom = 12.dp)) { Banner("Falta dar acceso a las notificaciones: sin él no se puede enviar nada. Ábrelo en «Permisos».", Tone.WARN) } }
+            item(key = "s:label") { GroupLabel("Ajustes") }
+            item(key = "s:link") {
+                SetRow("Vinculación", if (linked) pcList.joinToString(", ") { it.name } else "Sin vincular", R.drawable.ic_h_link, MaterialTheme.colorScheme.primary, first = true, startOpen = !linked) {
+                    if (linked) Soft("Escanear el QR de otro PC") { scan() }
                     Note("En Boya: pestaña Móvil → Vincular… → Vincular móvil.")
                     OutlinedTextField(
                         value = paste, onValueChange = { paste = it }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
@@ -319,8 +320,9 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
-            item {
-                Section("Permisos", if (listenerOn && notifOk) "Todo listo" else "Falta algo", startOpen = !listenerOn) {
+            item(key = "s:perm") {
+                val ready = listenerOn && notifOk
+                SetRow("Permisos", if (ready) "Todo listo" else "Falta algo", R.drawable.ic_h_shield, if (ready) okColor() else warnColor(), startOpen = !listenerOn) {
                     StatusRow("Acceso a notificaciones", listenerOn)
                     Soft("Abrir acceso a notificaciones") { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
                     Note("Si Android lo bloquea por venir de fuera de Google Play: Ajustes → Aplicaciones → Boya Móvil → ⋮ → «Permitir ajustes restringidos», y vuelve a intentarlo.")
@@ -333,8 +335,8 @@ class MainActivity : ComponentActivity() {
                     Note("Elige «Todas las apps», busca Boya Móvil y ponla en «Sin restricciones»; si no, el móvil puede dormirla y dejarán de llegar avisos.")
                 }
             }
-            item {
-                Section("Envío", if (enabled) "Activado" else "Pausado") {
+            item(key = "s:send") {
+                SetRow("Envío de avisos", if (enabled) "Activado" else "Pausado", R.drawable.ic_h_bell, MaterialTheme.colorScheme.primary) {
                     SwitchRow("Enviar avisos a Boya", enabled) { enabled = it; store.enabled = it }
                     SwitchRow("Incluir avisos fijos (apps con notificación permanente)", ongoing) { ongoing = it; store.ongoing = it }
                     Soft("Enviar aviso de prueba") {
@@ -346,8 +348,8 @@ class MainActivity : ComponentActivity() {
                     Note("No se envían avisos marcados como privados ni de reproductores de música (Boya ya muestra la música).")
                 }
             }
-            item {
-                Section("Desde tu PC y para tu PC", if (commands) "Órdenes permitidas" else "Órdenes bloqueadas") {
+            item(key = "s:cmd") {
+                SetRow("Órdenes y textos del PC", if (commands) "Permitidos" else "Bloqueados", R.drawable.ic_h_swap, MaterialTheme.colorScheme.primary) {
                     SwitchRow("Permitir órdenes de Boya (sonar, descartar, responder, recibir textos)", commands) {
                         commands = it; store.commands = it
                         if (it) Poller.start(applicationContext)
@@ -357,8 +359,8 @@ class MainActivity : ComponentActivity() {
                     Note("Las órdenes van cifradas con la clave de vinculación. Con el móvil en reposo profundo pueden tardar; pon la batería en «Sin restricciones».")
                 }
             }
-            item {
-                Section("Qué apps se envían", if (blocked.isEmpty()) "Todas" else "${blocked.size} bloqueadas", startOpen = appsOpen, onToggle = { appsOpen = it }) {
+            item(key = "s:apps") {
+                SetRow("Qué apps se envían", if (blocked.isEmpty()) "Todas" else "${blocked.size} bloqueadas", R.drawable.ic_h_apps, MaterialTheme.colorScheme.primary, startOpen = appsOpen, onToggle = { appsOpen = it }) {
                     Note("Activa solo las apps cuyos avisos quieres ver en la isla.")
                     OutlinedTextField(
                         value = filter, onValueChange = { filter = it }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
@@ -378,8 +380,8 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
-            item {
-                Section("Actualizaciones", "Versión ${versionName()}") {
+            item(key = "s:upd") {
+                SetRow("Actualizaciones", "Versión ${versionName()}", R.drawable.ic_h_update, MaterialTheme.colorScheme.primary, last = true) {
                     OutlinedTextField(
                         value = repo, onValueChange = { repo = it }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
                         label = { Text("Repositorio de GitHub (usuario/boya-movil)") }, singleLine = true
@@ -389,6 +391,8 @@ class MainActivity : ComponentActivity() {
                     if (updMsg.isNotEmpty()) Banner(updMsg, Tone.INFO)
                 }
             }
+        }
+        StatusScrim()
         }
     }
 }
@@ -429,62 +433,9 @@ private fun toneColor(t: Tone, cs: ColorScheme): Color = when (t) {
     Tone.IDLE -> cs.outline
 }
 
-/** La «isla»: una pastilla negra con un destello del color de Boya. */
 @Composable
-private fun Header(version: String) {
-    Box(
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFF000000), Color(0xFF1C1238))))
-            .padding(horizontal = 20.dp, vertical = 18.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(14.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Violet, Color(0xFF22D3EE)))))
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text("Boya Móvil", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                Text("Tus avisos, en la isla de tu PC", color = Color(0xB3FFFFFF), fontSize = 13.sp)
-            }
-            Text(
-                "v$version", color = Color(0xCCFFFFFF), fontSize = 12.sp,
-                modifier = Modifier.clip(RoundedCornerShape(50)).background(Color(0x26FFFFFF)).padding(horizontal = 10.dp, vertical = 4.dp)
-            )
-        }
-    }
-}
-
-@Composable
-private fun Dot(tone: Tone, pulse: Boolean = false) {
-    val cs = MaterialTheme.colorScheme
-    val a = if (pulse) {
-        val t = rememberInfiniteTransition(label = "pulso")
-        val v by t.animateFloat(0.35f, 1f, infiniteRepeatable(tween(1300), RepeatMode.Reverse), label = "alfa")
-        v
-    } else 1f
-    Box(Modifier.size(12.dp).alpha(a).clip(CircleShape).background(toneColor(tone, cs)))
-}
-
-@Composable
-private fun HeroCard(tone: Tone, title: String, sub: String, actions: @Composable () -> Unit) {
-    val cs = MaterialTheme.colorScheme
-    Card(
-        shape = RoundedCornerShape(28.dp), colors = CardDefaults.cardColors(containerColor = cs.surface),
-        modifier = Modifier.fillMaxWidth().animateContentSize()
-    ) {
-        Column(
-            modifier = Modifier.background(Brush.verticalGradient(listOf(toneColor(tone, cs).copy(alpha = 0.12f), Color.Transparent))).padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Dot(tone, pulse = tone == Tone.OK)
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(title, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
-                    Text(sub, fontSize = 13.sp, color = cs.onSurfaceVariant, lineHeight = 18.sp)
-                }
-            }
-            actions()
-        }
-    }
+private fun Dot(tone: Tone) {
+    Box(Modifier.size(12.dp).clip(CircleShape).background(toneColor(tone, MaterialTheme.colorScheme)))
 }
 
 /** Tarjeta desplegable: así la pantalla no es una lista enorme. */
@@ -546,8 +497,8 @@ private fun StatusRow(label: String, ok: Boolean) {
 @Composable
 private fun AppRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     val cs = MaterialTheme.colorScheme
-    Surface(shape = RoundedCornerShape(18.dp), color = cs.surface, modifier = Modifier.fillMaxWidth()) {
-        Row(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    GroupItem {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 modifier = Modifier.size(34.dp).clip(CircleShape).background(cs.primaryContainer),
                 contentAlignment = Alignment.Center

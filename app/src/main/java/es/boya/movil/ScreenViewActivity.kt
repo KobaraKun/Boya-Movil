@@ -6,7 +6,6 @@ import android.media.MediaFormat
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
-import android.provider.Settings
 import android.util.Base64
 import android.view.Gravity
 import android.view.Surface
@@ -227,7 +226,7 @@ class ScreenViewActivity : ComponentActivity(), SurfaceHolder.Callback {
             val t0 = System.currentTimeMillis()
             var cfg: JSONObject? = null
             while (running) {
-                val r = Remote.request(app, JSONObject().put("type", "scr-start").put("sid", sid).put("mon", mon).put("q", quality).put("fps", fps).put("name", deviceName()))
+                val r = Remote.request(app, JSONObject().put("type", "scr-start").put("sid", sid).put("mon", mon).put("q", quality).put("fps", fps).put("name", Device.name(this)))
                 val j = r?.json
                 if (r == null || r.code != 200 || j == null) { fail("No se puede hablar con el PC."); return }
                 started = true
@@ -395,9 +394,6 @@ class ScreenViewActivity : ComponentActivity(), SurfaceHolder.Callback {
             window.attributes = lp
         } catch (e: Exception) { }
     }
-
-    /** El nombre que le has puesto al móvil («Galaxy S25 Ultra»), o el modelo si no hay. */
-    private fun deviceName(): String = try { Settings.Global.getString(contentResolver, "device_name")?.trim()?.take(40)?.ifEmpty { null } } catch (e: Exception) { null } ?: Build.MODEL
 
     /** Ajusta la superficie a la proporción del vídeo, centrada. */
     private fun fit(w: Int, h: Int) {

@@ -10,6 +10,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Enseñar la pantalla en el PC (Android pide permiso cada vez) -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
 
     <!-- Para listar las aplicaciones con icono en el filtro (sin pedir QUERY_ALL_PACKAGES) -->
     <queries>
@@ -93,6 +95,10 @@
                 <data android:mimeType="*/*" />
             </intent-filter>
         </activity>
+
+        <!-- Enseñar la pantalla del móvil en el PC -->
+        <activity android:name=".ScreenShareActivity" android:exported="false" android:launchMode="singleTop" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" />
+        <service android:name=".ScreenShareService" android:exported="false" android:foregroundServiceType="mediaProjection" />
 
         <service android:name=".UploadService" android:exported="false" android:foregroundServiceType="dataSync" />
         <service android:name=".FileService" android:exported="false" android:foregroundServiceType="dataSync" />

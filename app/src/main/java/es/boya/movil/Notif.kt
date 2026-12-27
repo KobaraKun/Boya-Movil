@@ -15,6 +15,7 @@ object Notif {
     const val CH_TEXT = "boya_text"
     const val CH_RING = "boya_ring"
     const val CH_ALERT = "boya_alert"
+    const val CH_SHARE = "boya_share"
     const val ID_RING = 4001
     private var nextId = 5000
 
@@ -23,6 +24,7 @@ object Notif {
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         nm.createNotificationChannel(NotificationChannel(CH_TEXT, "Textos desde el PC", NotificationManager.IMPORTANCE_DEFAULT))
         nm.createNotificationChannel(NotificationChannel(CH_ALERT, "Avisos del PC", NotificationManager.IMPORTANCE_HIGH))
+        nm.createNotificationChannel(NotificationChannel(CH_SHARE, "Compartiendo la pantalla", NotificationManager.IMPORTANCE_LOW))
         nm.createNotificationChannel(NotificationChannel(CH_RING, "Encontrar el móvil", NotificationManager.IMPORTANCE_HIGH))
     }
 

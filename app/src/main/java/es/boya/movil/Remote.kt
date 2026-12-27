@@ -138,6 +138,21 @@ object Remote {
         return StreamReq(ScreenStream(key, sid), store.lastHost, store.port, Crypto.seal(key, j.toString(), Crypto.AAD_REQ))
     }
 
+    /** Lo mismo para enseñar la pantalla del móvil en el PC. */
+    class UpReq(val up: ScreenUp, val host: String, val port: Int, val sealed: String)
+
+    fun upReq(app: Context, sid: String): UpReq? {
+        val store = Store(app)
+        if (!store.linked) return null
+        val key = try { Crypto.keyBytes(store.key) } catch (e: Exception) { return null }
+        // un «ping» normal encuentra al PC aunque haya cambiado de dirección
+        request(app, JSONObject().put("type", "ping"))
+        val host = store.lastHost
+        if (host.isEmpty()) throw java.io.IOException("PC no encontrado")
+        val j = JSONObject().put("type", "scr-up").put("sid", sid).put("name", Device.name(app)).put("id", UUID.randomUUID().toString()).put("v", 1).put("t", System.currentTimeMillis())
+        return UpReq(ScreenUp(key, sid), host, store.port, Crypto.seal(key, j.toString(), Crypto.AAD_REQ))
+    }
+
     private fun handle(r: Net.Result?, full: Boolean) {
         if (r == null) { error = "Primero vincula el PC."; return }
         val j = r.json

@@ -23,4 +23,9 @@ object Device {
         }
         json.put("ring", Ring.active)
     }
+
+    /** El nombre que le has puesto al móvil («Galaxy S25 Ultra»), o el modelo si no hay. */
+    fun name(ctx: Context): String = try {
+        android.provider.Settings.Global.getString(ctx.contentResolver, "device_name")?.trim()?.take(40)?.ifEmpty { null }
+    } catch (e: Exception) { null } ?: android.os.Build.MODEL
 }

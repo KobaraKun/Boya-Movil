@@ -2,4 +2,8 @@
 <resources>
     <string name="widget_desc">Estado del PC y control de la música</string>
     <string name="widget_stats_desc">Procesador, memoria, batería y gráfica del PC</string>
+    <string name="widget_pc_a">Música · portada grande</string>
+    <string name="widget_pc_b">Música · botones grandes</string>
+    <string name="widget_stats_a">Equipo · anillos</string>
+    <string name="widget_stats_b">Equipo · barras</string>
 </resources>

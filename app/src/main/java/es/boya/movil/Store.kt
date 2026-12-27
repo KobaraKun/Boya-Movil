@@ -44,7 +44,7 @@ class Store(ctx: Context) {
 
     var activeId: String
         get() = p.getString("activePc", "") ?: ""
-        set(v) { p.edit().putString("activePc", v).apply() }
+        set(v) { if (v != activeId) clearWidget(); p.edit().putString("activePc", v).apply() }
 
     private fun activePc(l: List<Pc> = readPcs()): Pc? = l.firstOrNull { it.id == activeId } ?: l.firstOrNull()
 
@@ -119,6 +119,26 @@ class Store(ctx: Context) {
     var commands: Boolean
         get() = p.getBoolean("commands", true)
         set(v) { p.edit().putBoolean("commands", v).apply() }
+
+    // ---- widgets: lo último que se supo del PC activo ----
+    val widgetKind: Int get() = p.getInt("wKind", 0)
+    val widgetAt: Long get() = p.getLong("wAt", 0L)
+    val widgetJson: String get() = p.getString("wJson", "") ?: ""
+    /** Última vez que el PC contestó a un widget. */
+    val seen: Long get() = p.getLong("seen", 0L)
+    var artKey: String
+        get() = p.getString("wArt", "") ?: ""
+        set(v) { p.edit().putString("wArt", v).apply() }
+
+    fun setWidget(kind: Int, json: String) {
+        val now = System.currentTimeMillis()
+        val e = p.edit().putInt("wKind", kind).putString("wJson", json).putLong("wAt", now)
+        if (kind != Widgets.OFFLINE) e.putLong("seen", now)
+        e.apply()
+    }
+
+    /** Al cambiar de PC activo, lo guardado era del otro. */
+    fun clearWidget() { p.edit().remove("wKind").remove("wJson").remove("wAt").remove("seen").remove("wArt").apply() }
 
     var repo: String
         get() = p.getString("repo", "") ?: ""

@@ -285,6 +285,19 @@ object Remote {
         return j.optJSONObject("state")
     }
 
+    /** Para los widgets de inicio (hilo en segundo plano): acción si la hay y respuesta entera del PC, o null si no contesta. `art`: portada que ya tiene el móvil. */
+    fun widgetData(app: Context, action: String?, sys: Boolean, art: String?): JSONObject? {
+        if (action != null) {
+            request(app, JSONObject().put("type", "act").put("act", action))
+            Thread.sleep(if (action == "playpause") 700L else 1500L)   // lo que tarda Windows en decir qué suena ahora
+        }
+        val q = JSONObject().put("type", "act-get")
+        if (sys) q.put("sys", true)
+        if (art != null) q.put("art", art)
+        val r = request(app, q) ?: return null
+        return if (r.code == 200) r.json else null
+    }
+
     /** Pide el estado actual del PC. */
     fun refreshAct(ctx: Context) {
         val app = ctx.applicationContext

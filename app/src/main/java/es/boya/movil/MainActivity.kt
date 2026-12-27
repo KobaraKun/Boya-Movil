@@ -154,7 +154,7 @@ class MainActivity : ComponentActivity() {
         checking = true
         Sender.pingAsync(Pairing.Data(pc.hostList, pc.port, pc.key, pc.name)) { err, host ->
             checking = false
-            if (err == null) store.updatePc(pc.id, host, "")
+            if (err == null) { store.updatePc(pc.id, host, ""); Widgets.sync(applicationContext, null, true) }   // los widgets también se enteran
             refresh()
         }
     }

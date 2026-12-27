@@ -49,19 +49,31 @@
         </activity>
 
         <!-- Widget de la pantalla de inicio: estado del PC y control de la música -->
-        <receiver android:name=".PcWidget" android:exported="false">
+        <receiver android:name=".PcWidget" android:exported="false" android:label="@string/widget_pc_a">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_pc_info" />
         </receiver>
+        <receiver android:name=".PcWidgetB" android:exported="false" android:label="@string/widget_pc_b">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_pc_b_info" />
+        </receiver>
 
         <!-- Widget «Equipo»: procesador, memoria, batería y gráfica del PC -->
-        <receiver android:name=".PcStatsWidget" android:exported="false">
+        <receiver android:name=".PcStatsWidget" android:exported="false" android:label="@string/widget_stats_a">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_stats_info" />
+        </receiver>
+        <receiver android:name=".PcStatsWidgetB" android:exported="false" android:label="@string/widget_stats_b">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_stats_b_info" />
         </receiver>
 
         <!-- Control remoto: ajustes de Boya en el PC, desde el móvil -->

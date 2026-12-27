@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Hueco de la portada cuando no hay -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="120dp" android:height="120dp" android:viewportWidth="120" android:viewportHeight="120">
+    <path android:fillColor="#FF1E1C30" android:pathData="M16,0h88a16,16 0 0 1 16,16v88a16,16 0 0 1 -16,16h-88a16,16 0 0 1 -16,-16v-88a16,16 0 0 1 16,-16z" />
+    <path android:strokeColor="#FF7C6BC4" android:strokeWidth="5" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M50,76V42l28,-6v34" />
+    <path android:fillColor="#FF7C6BC4" android:pathData="M35,76a8,8 0 1 0 16,0a8,8 0 1 0 -16,0zM63,70a8,8 0 1 0 16,0a8,8 0 1 0 -16,0z" />
+</vector>

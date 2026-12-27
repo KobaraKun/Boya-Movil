@@ -113,7 +113,7 @@ object Remote {
         }
     }
 
-    private fun request(app: Context, json: JSONObject): Net.Result? {
+    fun request(app: Context, json: JSONObject): Net.Result? {
         val store = Store(app)
         if (!store.linked) return null
         val key = try { Crypto.keyBytes(store.key) } catch (e: Exception) { return null }

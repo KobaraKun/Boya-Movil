@@ -66,6 +66,9 @@
         <!-- Equipo del PC en directo -->
         <activity android:name=".LiveActivity" android:exported="false" />
 
+        <!-- Ver la pantalla del PC -->
+        <activity android:name=".ScreenViewActivity" android:exported="false" android:screenOrientation="sensorLandscape" android:configChanges="orientation|screenSize|keyboardHidden" />
+
         <!-- Compartir → Boya: manda un texto o enlace de cualquier app al PC -->
         <activity
             android:name=".ShareActivity"

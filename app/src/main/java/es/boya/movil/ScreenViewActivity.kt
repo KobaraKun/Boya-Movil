@@ -14,6 +14,8 @@ import android.view.WindowManager
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.SeekBar
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.core.view.WindowCompat
@@ -27,6 +29,7 @@ class ScreenViewActivity : ComponentActivity(), SurfaceHolder.Callback {
     private lateinit var root: FrameLayout
     private lateinit var surface: SurfaceView
     private lateinit var panel: LinearLayout
+    private lateinit var panelHost: ScrollView
     private lateinit var status: TextView
     private lateinit var monRow: LinearLayout
     private lateinit var closeBtn: Button
@@ -36,6 +39,8 @@ class ScreenViewActivity : ComponentActivity(), SurfaceHolder.Callback {
     private var worker: Thread? = null
     private var q = "mid"
     private var mon = 0
+    private var fps = 30
+    private lateinit var fpsLabel: TextView
     private val qBtns = HashMap<String, Button>()
     private val monBtns = ArrayList<Pair<Int, Button>>()
 
@@ -50,6 +55,7 @@ class ScreenViewActivity : ComponentActivity(), SurfaceHolder.Callback {
         q = sp.getString("q", "mid") ?: "mid"
         if (q !in listOf("low", "mid", "high")) q = "mid"
         mon = sp.getInt("mon", 0)
+        fps = sp.getInt("fps", 30).coerceIn(10, 120)
 
         root = FrameLayout(this)
         root.setBackgroundColor(Color.BLACK)
@@ -61,7 +67,6 @@ class ScreenViewActivity : ComponentActivity(), SurfaceHolder.Callback {
         panel.orientation = LinearLayout.VERTICAL
         panel.gravity = Gravity.CENTER
         panel.setPadding(48, 24, 48, 24)
-        panel.setBackgroundColor(Color.parseColor("#E6050506"))
         panel.addView(label("Ver la pantalla del PC", 20f, Color.WHITE))
         panel.addView(label("Solo se ve; no se puede controlar. El PC te pedirá permiso.", 13f, Color.parseColor("#AAAAAA")))
         panel.addView(label("Pantalla", 13f, Color.parseColor("#AAAAAA")).also { it.setPadding(0, 20, 0, 4) })
@@ -82,6 +87,19 @@ class ScreenViewActivity : ComponentActivity(), SurfaceHolder.Callback {
             qRow.addView(b)
         }
         panel.addView(qRow)
+        fpsLabel = label("", 13f, Color.parseColor("#AAAAAA"))
+        fpsLabel.setPadding(0, 16, 0, 4)
+        panel.addView(fpsLabel)
+        val bar = SeekBar(this)
+        bar.max = 22   // 10, 15, 20 … 120 FPS
+        bar.progress = (fps - 10) / 5
+        paintFps()
+        bar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) { fps = 10 + p * 5; paintFps() }
+            override fun onStartTrackingTouch(sb: SeekBar?) {}
+            override fun onStopTrackingTouch(sb: SeekBar?) { getSharedPreferences("boya_scr", MODE_PRIVATE).edit().putInt("fps", fps).apply() }
+        })
+        panel.addView(bar, LinearLayout.LayoutParams(720, LinearLayout.LayoutParams.WRAP_CONTENT))
         val go = Button(this)
         go.text = "Ver"
         go.isAllCaps = false
@@ -90,7 +108,11 @@ class ScreenViewActivity : ComponentActivity(), SurfaceHolder.Callback {
         status = label("", 13f, Color.parseColor("#FFCC66"))
         status.setPadding(0, 16, 0, 0)
         panel.addView(status)
-        root.addView(panel, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        panelHost = ScrollView(this)
+        panelHost.isFillViewport = true
+        panelHost.setBackgroundColor(Color.parseColor("#E6050506"))
+        panelHost.addView(panel, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
+        root.addView(panelHost, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
 
         closeBtn = Button(this)
         closeBtn.text = "Cerrar"
@@ -115,6 +137,8 @@ class ScreenViewActivity : ComponentActivity(), SurfaceHolder.Callback {
         v.gravity = Gravity.CENTER
         return v
     }
+
+    private fun paintFps() { fpsLabel.text = "Fluidez: $fps FPS" + (if (fps > 60) " (solo si el PC y el Wi-Fi aguantan)" else "") }
 
     private fun paintChoices() {
         for ((k, b) in qBtns) b.alpha = if (k == q) 1f else 0.45f
@@ -155,7 +179,7 @@ class ScreenViewActivity : ComponentActivity(), SurfaceHolder.Callback {
     override fun surfaceChanged(h: SurfaceHolder, format: Int, width: Int, height: Int) { holder = h }
     override fun surfaceDestroyed(h: SurfaceHolder) { holder = null; if (running) stopAll() }
 
-    override fun onStop() { super.onStop(); stopAll(); panel.visibility = View.VISIBLE; closeBtn.visibility = View.GONE }
+    override fun onStop() { super.onStop(); stopAll(); panelHost.visibility = View.VISIBLE; closeBtn.visibility = View.GONE }
     override fun onDestroy() { stopAll(); super.onDestroy() }
 
     private fun stopAll() { running = false }
@@ -168,7 +192,8 @@ class ScreenViewActivity : ComponentActivity(), SurfaceHolder.Callback {
         val sid = randomSid()
         val m = mon
         val quality = q
-        worker = Thread { session(app, sid, m, quality) }.also { it.start() }
+        val f = fps
+        worker = Thread { session(app, sid, m, quality, f) }.also { it.start() }
     }
 
     private fun randomSid(): String {
@@ -179,10 +204,10 @@ class ScreenViewActivity : ComponentActivity(), SurfaceHolder.Callback {
 
     private fun fail(msg: String) {
         running = false
-        runOnUiThread { status.text = msg; panel.visibility = View.VISIBLE; closeBtn.visibility = View.GONE }
+        runOnUiThread { status.text = msg; panelHost.visibility = View.VISIBLE; closeBtn.visibility = View.GONE }
     }
 
-    private fun session(app: android.content.Context, sid: String, mon: Int, quality: String) {
+    private fun session(app: android.content.Context, sid: String, mon: Int, quality: String, fps: Int) {
         var codec: MediaCodec? = null
         var started = false
         try {
@@ -190,7 +215,7 @@ class ScreenViewActivity : ComponentActivity(), SurfaceHolder.Callback {
             val t0 = System.currentTimeMillis()
             var cfg: JSONObject? = null
             while (running) {
-                val r = Remote.request(app, JSONObject().put("type", "scr-start").put("sid", sid).put("mon", mon).put("q", quality).put("name", Build.MODEL))
+                val r = Remote.request(app, JSONObject().put("type", "scr-start").put("sid", sid).put("mon", mon).put("q", quality).put("fps", fps).put("name", Build.MODEL))
                 val j = r?.json
                 if (r == null || r.code != 200 || j == null) { fail("No se puede hablar con el PC."); return }
                 started = true
@@ -213,7 +238,7 @@ class ScreenViewActivity : ComponentActivity(), SurfaceHolder.Callback {
             var waited = 0
             while ((sh == null || !sh.surface.isValid) && waited < 5000 && running) { Thread.sleep(50); waited += 50; sh = holder }
             if (sh == null || !sh.surface.isValid) { fail("No hay superficie para el vídeo."); return }
-            runOnUiThread { fit(w, h); panel.visibility = View.GONE; closeBtn.visibility = View.VISIBLE }
+            runOnUiThread { fit(w, h); panelHost.visibility = View.GONE; closeBtn.visibility = View.VISIBLE }
             val fmt = MediaFormat.createVideoFormat(mime, w, h)
             if (Build.VERSION.SDK_INT >= 30) fmt.setInteger(MediaFormat.KEY_LOW_LATENCY, 1)
             fmt.setInteger(MediaFormat.KEY_PRIORITY, 0)

@@ -129,8 +129,9 @@ object Typing {
 }
 
 /**
- * Convierte los toques en ratón. Dedo: tocar = clic, mantener = clic derecho, mantener y arrastrar = seleccionar, deslizar = rueda, dos dedos = ampliar.
- * Lápiz: acercarlo mueve el ratón y tocar es pulsar de verdad. Las coordenadas son las de la vista; quien recibe las pasa a la pantalla del PC.
+ * Convierte los toques en ratón. Dedo: tocar = clic, mantener = clic derecho, mantener y arrastrar = seleccionar, deslizar = rueda (con inercia al soltar), dos dedos = ampliar.
+ * Lápiz: acercarlo mueve el ratón, tocar = clic, mantener quieto (o el botón del lápiz) = clic derecho, tocar y mover enseguida = arrastrar.
+ * Las coordenadas son las de la vista; quien recibe las pasa a la pantalla del PC. Los tiempos, en ms.
  */
 class TouchMouse(private val out: Out, private val slop: Float, private val wheelPx: Float) {
     interface Out {
@@ -141,10 +142,16 @@ class TouchMouse(private val out: Out, private val slop: Float, private val whee
         fun hold()
         fun zoom(factor: Float, cx: Float, cy: Float, dx: Float, dy: Float)
         fun timer(ms: Long)      // 0 = quitarlo
+        fun fling()              // hay inercia: llamar a tick() en cada fotograma mientras devuelva true
     }
-    private enum class S { IDLE, PRESSED, SCROLL, HELD, DRAG, ZOOM, PEN }
+    private enum class S { IDLE, PRESSED, SCROLL, HELD, DRAG, ZOOM, PEN_WAIT, PEN_HELD, PEN_OFF, PEN }
 
-    companion object { const val HOLD_MS = 420L; const val DOUBLE_MS = 350L }
+    companion object {
+        const val HOLD_MS = 420L
+        const val DOUBLE_MS = 350L
+        const val WHEEL_MS = 14L        // entre dos avisos de rueda: con muchos pequeños seguidos, Chrome se come parte
+        const val FLING_TAU = 325f      // cuánto dura la inercia
+    }
 
     private var s = S.IDLE
     private var x0 = 0f
@@ -158,47 +165,125 @@ class TouchMouse(private val out: Out, private val slop: Float, private val whee
     private var tapY = 0f
     private var span = 0f
     private var penB = 0
+    private var wheelT = 0L
 
-    fun down(x: Float, y: Float) { x0 = x; y0 = y; lx = x; ly = y; s = S.PRESSED; out.timer(HOLD_MS) }
+    // inercia: últimas posiciones del dedo, y velocidad (px/ms) mientras la página sigue sola
+    private val trace = ArrayDeque<FloatArray>()
+    private var traceT = 0L
+    private var vx = 0f
+    private var vy = 0f
+    private var flingT = 0L
+    private var stopped = false         // este toque ha servido para frenar la página: no es un clic
 
-    fun move(x: Float, y: Float) {
+    fun down(x: Float, y: Float, now: Long) {
+        stopped = flinging
+        stopFling()
+        x0 = x; y0 = y; lx = x; ly = y
+        trace.clear(); traceT = now; trace.addLast(floatArrayOf(0f, x, y))
+        s = S.PRESSED
+        out.timer(HOLD_MS)
+    }
+
+    fun move(x: Float, y: Float, now: Long) {
+        if (s == S.PRESSED || s == S.SCROLL) { trace.addLast(floatArrayOf((now - traceT).toFloat(), x, y)); while (trace.size > 40) trace.removeFirst() }
         when (s) {
-            S.PRESSED -> if (far(x, y)) { out.timer(0); s = S.SCROLL; restX = 0f; restY = 0f; lx = x; ly = y }
-            S.HELD -> if (far(x, y)) { s = S.DRAG; out.down(0, x0, y0); out.move(x, y) }
-            S.DRAG -> out.move(x, y)
-            S.SCROLL -> {
-                restX -= (x - lx) * 120f / wheelPx
-                restY += (y - ly) * 120f / wheelPx
-                lx = x
-                ly = y
-                val dx = if (Math.abs(restX) >= 12f) restX.toInt() else 0
-                val dy = if (Math.abs(restY) >= 12f) restY.toInt() else 0
-                if (dx != 0 || dy != 0) { restX -= dx; restY -= dy; out.wheel(dy, dx, x0, y0) }
-            }
+            // lo recorrido hasta aquí también cuenta: lx, ly siguen donde se apoyó el dedo
+            S.PRESSED -> if (far(x, y, 1f)) { out.timer(0); s = S.SCROLL; restX = 0f; restY = 0f; wheelT = 0; scroll(x, y, now, false) }
+            S.HELD -> if (far(x, y, 1.6f)) { s = S.DRAG; lx = x; ly = y; out.down(0, x0, y0); out.move(x, y) }
+            S.DRAG -> { lx = x; ly = y; out.move(x, y) }
+            S.SCROLL -> scroll(x, y, now, false)
             else -> {}
         }
+    }
+
+    private fun scroll(x: Float, y: Float, now: Long, all: Boolean) {
+        restX -= (x - lx) * 120f / wheelPx
+        restY += (y - ly) * 120f / wheelPx
+        lx = x
+        ly = y
+        wheel(now, all)
+    }
+
+    private fun wheel(now: Long, all: Boolean) {
+        if (!all && now - wheelT < WHEEL_MS) return
+        val min = if (all) 1f else 12f
+        val dx = if (Math.abs(restX) >= min) restX.toInt() else 0
+        val dy = if (Math.abs(restY) >= min) restY.toInt() else 0
+        if (dx != 0 || dy != 0) { restX -= dx; restY -= dy; wheelT = now; out.wheel(dy, dx, x0, y0) }
     }
 
     fun up(x: Float, y: Float, now: Long) {
         out.timer(0)
         when (s) {
-            S.PRESSED -> {
-                // el segundo toque va exactamente donde el primero: Windows exige casi el mismo punto para el doble clic
-                val again = now - tapT < DOUBLE_MS && Math.hypot((x0 - tapX).toDouble(), (y0 - tapY).toDouble()) < slop * 3
-                if (!again) { tapX = x0; tapY = y0 }
-                out.down(0, tapX, tapY)
-                out.up(0, tapX, tapY)
-                tapT = if (again) -10_000L else now
-            }
-            S.HELD -> { out.down(1, x0, y0); out.up(1, x0, y0) }
+            S.PRESSED -> if (!stopped) click(now)
+            S.HELD -> right()
             S.DRAG -> out.up(0, x, y)
+            S.SCROLL -> {
+                move(x, y, now)
+                if (!startFling(now)) wheel(now, true)
+            }
             else -> {}
         }
         s = S.IDLE
     }
 
+    private fun click(now: Long) {
+        // el segundo toque va exactamente donde el primero: Windows exige casi el mismo punto para el doble clic
+        val again = now - tapT < DOUBLE_MS && Math.hypot((x0 - tapX).toDouble(), (y0 - tapY).toDouble()) < slop * 3
+        if (!again) { tapX = x0; tapY = y0 }
+        out.down(0, tapX, tapY)
+        out.up(0, tapX, tapY)
+        tapT = if (again) -10_000L else now
+    }
+
+    private fun right() { out.down(1, x0, y0); out.up(1, x0, y0) }
+
+    // ---------- inercia ----------
+    val flinging: Boolean get() = vx != 0f || vy != 0f
+
+    fun stopFling() { vx = 0f; vy = 0f }
+
+    /** Velocidad de los últimos 90 ms. Si el dedo se paró antes de levantarlo, no hay inercia. */
+    private fun startFling(now: Long): Boolean {
+        val t = (now - traceT).toFloat()
+        val b = trace.last()
+        val a = trace.firstOrNull { t - it[0] <= 90f } ?: return false
+        val dt = b[0] - a[0]
+        if (dt < 8f || a === b) return false
+        var x = (b[1] - a[1]) / dt
+        var y = (b[2] - a[2]) / dt
+        // solo la dirección principal: nadie desliza perfectamente recto
+        if (Math.abs(x) > Math.abs(y)) y = 0f else x = 0f
+        val max = slop * 0.7f       // unos 6300 dp/s
+        val v = Math.abs(x + y)
+        if (v < slop * 0.035f) return false
+        vx = x.coerceIn(-max, max)
+        vy = y.coerceIn(-max, max)
+        flingT = now
+        out.fling()
+        return true
+    }
+
+    /** Un paso de inercia; false cuando ya se ha parado. */
+    fun tick(now: Long): Boolean {
+        if (!flinging) return false
+        val dt = (now - flingT).coerceIn(0L, 100L).toFloat()
+        flingT = now
+        val k = Math.exp((-dt / FLING_TAU).toDouble()).toFloat()
+        restX -= vx * FLING_TAU * (1 - k) * 120f / wheelPx
+        restY += vy * FLING_TAU * (1 - k) * 120f / wheelPx
+        vx *= k
+        vy *= k
+        if (Math.abs(vx + vy) < slop * 0.006f) { stopFling(); wheel(now, true); return false }
+        wheel(now, false)
+        return true
+    }
+
     /** Ha pasado el tiempo de mantener pulsado. */
-    fun timer() { if (s == S.PRESSED) { s = S.HELD; out.move(x0, y0); out.hold() } }
+    fun timer() {
+        if (s == S.PRESSED) { s = S.HELD; out.move(x0, y0); out.hold() }
+        else if (s == S.PEN_WAIT) { s = S.PEN_HELD; out.hold() }
+    }
 
     fun two(x: Float, y: Float, newSpan: Float) {
         if (s == S.DRAG) return   // un segundo dedo sin querer no estropea una selección
@@ -209,20 +294,46 @@ class TouchMouse(private val out: Out, private val slop: Float, private val whee
         span = newSpan
     }
 
-    fun cancel() { out.timer(0); if (s == S.DRAG) out.up(0, lx, ly); if (s == S.PEN) out.up(penB, lx, ly); s = S.IDLE }
-
-    fun penHover(x: Float, y: Float) { if (s != S.PEN) out.move(x, y) }
-    fun penDown(x: Float, y: Float, button: Boolean) { cancel(); s = S.PEN; penB = if (button) 1 else 0; lx = x; ly = y; x0 = x; y0 = y; restX = 0f; out.down(penB, x, y) }
-    fun penMove(x: Float, y: Float) {
-        if (s != S.PEN) return
-        // el pulso tiembla: hasta que no se mueve un poco, cuenta como quieto (si no, los clics se convierten en arrastres)
-        if (restX == 0f && Math.hypot((x - x0).toDouble(), (y - y0).toDouble()) < slop * 0.5) return
-        restX = 1f
-        lx = x
-        ly = y
-        out.move(x, y)
+    fun cancel() {
+        out.timer(0)
+        stopFling()
+        if (s == S.DRAG) out.up(0, lx, ly)
+        if (s == S.PEN) out.up(penB, lx, ly)
+        s = S.IDLE
     }
-    fun penUp() { if (s == S.PEN) { out.up(penB, lx, ly); s = S.IDLE } }
 
-    private fun far(x: Float, y: Float) = Math.hypot((x - x0).toDouble(), (y - y0).toDouble()) > slop
+    // ---------- lápiz ----------
+    fun penHover(x: Float, y: Float) { if (s == S.IDLE) out.move(x, y) }
+
+    fun penDown(x: Float, y: Float, button: Boolean) {
+        cancel()
+        x0 = x; y0 = y; lx = x; ly = y
+        out.move(x, y)
+        if (button) { s = S.PEN; penB = 1; out.down(1, x, y) } else { s = S.PEN_WAIT; out.timer(HOLD_MS) }
+    }
+
+    fun penMove(x: Float, y: Float) {
+        when (s) {
+            // el pulso tiembla: hasta que no se mueve un poco, cuenta como quieto
+            S.PEN_WAIT -> if (far(x, y, 0.5f)) { out.timer(0); s = S.PEN; penB = 0; out.down(0, x0, y0); lx = x; ly = y; out.move(x, y) }
+            // después de mantener ya no se arrastra nada: si se mueve, se queda sin clic derecho y ya está
+            S.PEN_HELD -> if (far(x, y, 1.6f)) { s = S.PEN_OFF; out.move(x, y) }
+            S.PEN_OFF -> out.move(x, y)
+            S.PEN -> if (penB == 0 || far(x, y, 0.5f)) { lx = x; ly = y; out.move(x, y) }
+            else -> {}
+        }
+    }
+
+    fun penUp(now: Long) {
+        out.timer(0)
+        when (s) {
+            S.PEN_WAIT -> click(now)
+            S.PEN_HELD -> right()
+            S.PEN -> out.up(penB, lx, ly)
+            else -> {}
+        }
+        s = S.IDLE
+    }
+
+    private fun far(x: Float, y: Float, k: Float) = Math.hypot((x - x0).toDouble(), (y - y0).toDouble()) > slop * k
 }

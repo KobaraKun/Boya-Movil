@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.text.InputType
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
@@ -50,6 +51,7 @@ class ControlOverlay(private val act: Activity, private val root: FrameLayout, p
     private lateinit var modeBtn: ImageView
 
     private val holdRun: Runnable = Runnable { mouse.timer() }
+    private val flingRun: Runnable = object : Runnable { override fun run() { if (link != null && mouse.tick(SystemClock.uptimeMillis())) pad.postOnAnimation(this) } }
     private val mouse: TouchMouse = TouchMouse(object : TouchMouse.Out {
         override fun move(x: Float, y: Float) { link?.move(px(x), py(y)) }
         override fun down(b: Int, x: Float, y: Float) { lastY = y; val m = on.toList(); m.forEach { link?.key(it, true) }; link?.down(b, px(x), py(y)) }
@@ -58,6 +60,7 @@ class ControlOverlay(private val act: Activity, private val root: FrameLayout, p
         override fun hold() { pad.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) }
         override fun zoom(factor: Float, cx: Float, cy: Float, dx: Float, dy: Float) = zoomBy(factor, cx, cy, dx, dy)
         override fun timer(ms: Long) { main.removeCallbacks(holdRun); if (ms > 0) main.postDelayed(holdRun, ms) }
+        override fun fling() { pad.postOnAnimation(flingRun) }
     }, 9 * dp, 55 * dp)
 
     init {
@@ -104,8 +107,8 @@ class ControlOverlay(private val act: Activity, private val root: FrameLayout, p
 
     fun event(t: Int) {
         when (t) {
-            ControlLink.OFF -> if (link != null) { stop(); toast("El control ha terminado. Sigues viendo la pantalla.", true) }
-            ControlLink.PAUSED -> { paused = true; dot.background = circle(Color.parseColor("#FFB547")); toast("Alguien está usando el PC: en pausa.") }
+            ControlLink.OFF -> if (link != null) { stop(); toast("El control ha terminado.", true) }
+            ControlLink.PAUSED -> { mouse.stopFling(); paused = true; dot.background = circle(Color.parseColor("#FFB547")); toast("Alguien está usando el PC: en pausa.") }
             ControlLink.FREE -> { paused = false; dot.background = circle(Color.parseColor("#FF4D5E")) }
             ControlLink.IS_BOYA -> toast("Boya no se puede manejar desde el móvil.")
             ControlLink.DENIED -> toast("Windows no deja tocar esa ventana (es de administrador).")
@@ -186,10 +189,11 @@ class ControlOverlay(private val act: Activity, private val root: FrameLayout, p
         override fun onTouchEvent(e: MotionEvent): Boolean {
             if (pen(e) && active) {
                 penAt = e.eventTime
+                // con el botón del lápiz pulsado, algunos Samsung mandan 211, 213 y 212 en vez de tocar, mover y levantar
                 when (e.actionMasked) {
-                    MotionEvent.ACTION_DOWN -> mouse.penDown(e.x, e.y, e.buttonState and MotionEvent.BUTTON_STYLUS_PRIMARY != 0)
-                    MotionEvent.ACTION_MOVE -> mouse.penMove(e.x, e.y)
-                    MotionEvent.ACTION_UP -> mouse.penUp()
+                    MotionEvent.ACTION_DOWN, 211 -> mouse.penDown(e.x, e.y, e.actionMasked == 211 || e.buttonState and MotionEvent.BUTTON_STYLUS_PRIMARY != 0)
+                    MotionEvent.ACTION_MOVE, 213 -> mouse.penMove(e.x, e.y)
+                    MotionEvent.ACTION_UP, 212 -> mouse.penUp(e.eventTime)
                     MotionEvent.ACTION_CANCEL -> mouse.cancel()
                 }
                 return true
@@ -198,9 +202,9 @@ class ControlOverlay(private val act: Activity, private val root: FrameLayout, p
             if (e.eventTime - penAt < 600) { if (e.actionMasked == MotionEvent.ACTION_DOWN) return false }
             if (!active) return look(e)
             when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { two = false; mouse.down(e.x, e.y) }
+                MotionEvent.ACTION_DOWN -> { two = false; mouse.down(e.x, e.y, e.eventTime) }
                 MotionEvent.ACTION_POINTER_DOWN -> if (e.pointerCount == 2) { two = true; pinch(e) }
-                MotionEvent.ACTION_MOVE -> if (two) { if (e.pointerCount >= 2) pinch(e) } else mouse.move(e.x, e.y)
+                MotionEvent.ACTION_MOVE -> if (two) { if (e.pointerCount >= 2) pinch(e) } else mouse.move(e.x, e.y, e.eventTime)
                 MotionEvent.ACTION_UP -> mouse.up(e.x, e.y, e.eventTime)
                 MotionEvent.ACTION_CANCEL -> mouse.cancel()
             }

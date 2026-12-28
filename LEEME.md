@@ -4,6 +4,8 @@ App de Android que manda los avisos del móvil a la isla de **Boya** (en tu PC),
 
 > Aviso honesto: este proyecto está escrito pero **no se ha podido compilar ni probar en un móvil** donde se creó. El protocolo y el cifrado sí están probados contra el receptor de Boya (con un cliente Java equivalente). Si la compilación de GitHub da algún error la primera vez, pásaselo a Claude tal cual.
 
+**Versión 1.22.0**: controlar el PC, más cómodo. **S Pen**: mantenerlo quieto es clic derecho, y solo arrastra si lo mueves enseguida. **Deslizar**: la página sigue sola al soltar (inercia), se cuenta el gesto entero y un toque la frena. **Clic derecho con el dedo**: perdona un pequeño temblor.
+
 **Versión 1.21.2**: en el widget «Música · portada grande», los títulos largos ocupan hasta dos líneas.
 
 **Versión 1.21.1**: widgets ajustados al tamaño real: portadas más grandes (y más nítidas con Boya 0.41.1), textos algo mayores y menos huecos.

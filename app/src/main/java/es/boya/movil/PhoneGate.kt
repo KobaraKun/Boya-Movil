@@ -123,9 +123,16 @@ class Finger(private val io: Io) {
                 go(x, y, e.ms, true, false)
             } else if (!touching) continue
             else if (e.k == K.UP) go(e.x, e.y, e.ms, false, true)
-            else if (e.k == K.HOLD) go(x, y, e.ms, false, false)
+            else if (e.k == K.HOLD) hold(e.ms)
             else if (e.x != x || e.y != y) go(e.x, e.y, e.ms, false, false)
         }
+    }
+
+    /** El dedo, quieto. No se le manda nada a Android: un tramo sin movimiento lo da por cancelado, igual que si alguien tocara la pantalla. */
+    private fun hold(ms: Long) {
+        busy = true
+        val g = ++gen
+        io.later(ms) { if (busy && gen == g) { busy = false; pump() } }
     }
 
     private fun go(tx: Int, ty: Int, ms: Long, first: Boolean, last: Boolean) {
@@ -201,6 +208,8 @@ class PhoneGate(private val token: ByteArray, private val phone: Phone, private 
         fun text(t: String): Int
         fun key(code: Int, shift: Boolean, ctrl: Boolean): Int
         fun global(n: Int)
+        /** El teclado del móvil: estorba mientras se escribe desde el PC y hace falta en cuanto alguien usa el móvil. */
+        fun keyboard(show: Boolean)
         /** Copia lo seleccionado en el campo de texto; null si no hay nada o no se puede. */
         fun copy(cut: Boolean): String?
         fun tell(type: Int, data: ByteArray?)
@@ -219,15 +228,19 @@ class PhoneGate(private val token: ByteArray, private val phone: Phone, private 
     private var tokensAt = now()
     private var saidAt = Long.MIN_VALUE / 2
     private var said = -1
+    private var quiet = false
 
-    private fun finish(why: Int) { if (!dead) { dead = true; finger.release(); phone.end(why) } }
-    fun kill() { if (!dead) { dead = true; finger.release() } }
+    private fun hush(on: Boolean) { if (quiet != on) { quiet = on; phone.keyboard(!on) } }
+
+    private fun finish(why: Int) { if (!dead) { dead = true; finger.release(); hush(false); phone.end(why) } }
+    fun kill() { if (!dead) { dead = true; finger.release(); hush(false) } }
 
     /** Alguien ha tocado la pantalla del móvil. */
     fun touched() {
         if (dead) return
         touchedAt = now()
         finger.release()
+        hush(false)
         if (!paused) { paused = true; phone.tell(PAUSED, null) }
     }
 
@@ -264,6 +277,7 @@ class PhoneGate(private val token: ByteArray, private val phone: Phone, private 
         lastOrder = t
         if (paused) return
         if (phone.locked()) return finish(LOCKED)
+        if (type != MOVE && type != SCROLL) hush(true)
         val b = ByteBuffer.wrap(data, TOKEN, data.size - TOKEN)
         val n = b.remaining()
         when (type) {

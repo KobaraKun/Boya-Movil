@@ -291,6 +291,8 @@ class BoyaHand : AccessibilityService(), PhoneGate.Phone, Finger.Io {
         } catch (e: Exception) { line = null; false }
     }
 
+    override fun keyboard(show: Boolean) { try { softKeyboardController.showMode = if (show) SHOW_MODE_AUTO else SHOW_MODE_HIDDEN } catch (e: Exception) { } }
+
     override fun global(n: Int) {
         performGlobalAction(when (n) { 1 -> GLOBAL_ACTION_BACK; 2 -> GLOBAL_ACTION_HOME; 3 -> GLOBAL_ACTION_RECENTS; else -> GLOBAL_ACTION_NOTIFICATIONS })
     }

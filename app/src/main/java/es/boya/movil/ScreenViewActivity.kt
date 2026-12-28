@@ -146,7 +146,7 @@ class ScreenViewActivity : ComponentActivity(), SurfaceHolder.Callback {
         if (on) ic.hide(WindowInsetsCompat.Type.systemBars()) else ic.show(WindowInsetsCompat.Type.systemBars())
     }
 
-    private fun setStatus(t: String) { runOnUiThread { status = t } }
+    private fun say(t: String) { runOnUiThread { status = t } }
 
     /** Pregunta al PC qué pantallas tiene. */
     private fun loadScreens() {
@@ -252,7 +252,7 @@ class ScreenViewActivity : ComponentActivity(), SurfaceHolder.Callback {
                     "err" -> { fail(j.optString("err", "Error al capturar la pantalla en el PC.")); return }
                 }
                 if (System.currentTimeMillis() - t0 > 50000) { fail("Nadie respondió en el PC."); return }
-                setStatus("Esperando a que aceptes en el PC…")
+                say("Esperando a que aceptes en el PC…")
                 Thread.sleep(700)
             }
             if (!running || cfg == null) return

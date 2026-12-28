@@ -67,8 +67,8 @@ class ScreenUp(key: ByteArray, sid: String, up: Char = 'u', down: Char = 'd') {
         return code
     }
 
-    /** Manda un registro. Solo desde un hilo a la vez. */
-    fun send(type: Int, ptsUs: Long, data: ByteArray?) {
+    /** Manda un registro (el vídeo y los avisos del control salen de hilos distintos). */
+    @Synchronized fun send(type: Int, ptsUs: Long, data: ByteArray?) {
         val o = out ?: throw IOException("sin conexión")
         val iv = ByteArray(12)
         rnd.nextBytes(iv)
@@ -84,11 +84,16 @@ class ScreenUp(key: ByteArray, sid: String, up: Char = 'u', down: Char = 'd') {
         o.flush()
     }
 
+    class Rec(val type: Int, val data: ByteArray)
+
     /** Espera un aviso del PC (NEED_KEY o END). Lanza una excepción si se corta la conexión. */
-    fun readControl(): Int {
+    fun readControl(): Int = read().type
+
+    /** Lo mismo, con los datos que traiga (órdenes para controlar el móvil). */
+    fun read(): Rec {
         val i = inp ?: throw IOException("sin conexión")
         val len = i.readInt()
-        if (len < 12 + 5 + 16 || len > 4096) throw IOException("registro no válido")
+        if (len < 12 + 5 + 16 || len > 4200) throw IOException("registro no válido")
         val raw = ByteArray(len)
         i.readFully(raw)
         dec.init(Cipher.DECRYPT_MODE, spec, GCMParameterSpec(128, raw, 0, 12))
@@ -98,7 +103,9 @@ class ScreenUp(key: ByteArray, sid: String, up: Char = 'u', down: Char = 'd') {
         val seq = b.getInt().toLong() and 0xffffffffL
         if (seq <= seqDown) throw IOException("registro repetido")
         seqDown = seq
-        return type
+        val rest = ByteArray(b.remaining())
+        b.get(rest)
+        return Rec(type, rest)
     }
 
     fun close() { try { sock.close() } catch (e: Exception) { } }

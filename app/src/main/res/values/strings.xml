@@ -6,4 +6,5 @@
     <string name="widget_pc_b">Música · botones grandes</string>
     <string name="widget_stats_a">Equipo · anillos</string>
     <string name="widget_stats_b">Equipo · barras</string>
+    <string name="hand_desc">Permite que tu PC, con Boya, toque y escriba en este móvil mientras le enseñas la pantalla. Solo funciona si lo has activado en Boya Móvil y lo aceptas cada vez con tu huella o PIN. Boya Móvil mira qué app está delante para no dejar tocar los Ajustes ni las instalaciones; por este permiso no guarda ni envía lo que hay en la pantalla, salvo el texto que copies desde el PC con Ctrl+C.</string>
 </resources>

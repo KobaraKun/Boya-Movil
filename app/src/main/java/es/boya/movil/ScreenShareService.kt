@@ -33,6 +33,7 @@ class ScreenShareService : Service() {
     companion object {
         const val ACT_START = "es.boya.movil.SHARE_START"
         const val ACT_STOP = "es.boya.movil.SHARE_STOP"
+        const val ACT_STOP_CTL = "es.boya.movil.SHARE_STOP_CTL"
         private const val NID = 4300
 
         /** Estado para la pantalla de la app. */
@@ -49,9 +50,9 @@ class ScreenShareService : Service() {
             Handler(Looper.getMainLooper()).post { f() }
         }
 
-        fun start(ctx: Context, code: Int, data: Intent, quality: String, fps: Int) {
+        fun start(ctx: Context, code: Int, data: Intent, quality: String, fps: Int, full: Boolean) {
             val i = Intent(ctx, ScreenShareService::class.java).setAction(ACT_START)
-                .putExtra("code", code).putExtra("data", data).putExtra("q", quality).putExtra("fps", fps)
+                .putExtra("code", code).putExtra("data", data).putExtra("q", quality).putExtra("fps", fps).putExtra("full", full)
             ctx.startForegroundService(i)
         }
 
@@ -74,6 +75,7 @@ class ScreenShareService : Service() {
     @Volatile private var wantW = 0
     @Volatile private var wantH = 0
     private var queue: UpQueue? = null
+    private var full = false   // se comparte la pantalla entera seguro (y no una sola app): hace falta para que el PC toque donde ve
     private var fps = 60
     private var short = 1080
     private var rate = 8_000_000
@@ -82,6 +84,7 @@ class ScreenShareService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACT_STOP) { finish("Has dejado de compartir."); return START_NOT_STICKY }
+        if (intent?.action == ACT_STOP_CTL) { PhoneControl.stop(PhoneGate.BY_USER); if (!running) stopSelf(startId); return START_NOT_STICKY }
         if (intent?.action != ACT_START) { if (!running) stopSelf(startId); return START_NOT_STICKY }
         Notif.ensureChannels(this)
         val n = notification()
@@ -97,6 +100,8 @@ class ScreenShareService : Service() {
             else -> { short = 1080; rate = 8_000_000 }
         }
         fps = intent.getIntExtra("fps", 60).coerceIn(10, 120)
+        full = Build.VERSION.SDK_INT < 34 || intent.getBooleanExtra("full", false)
+        PhoneControl.onChange = { if (running) try { (getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager).notify(NID, notification()) } catch (e: Exception) { }; conn?.let { caps(it) }; onChange?.invoke() }
         rate = (rate * maxOf(1.0, Math.pow(fps / 30.0, 0.7))).toInt()
         try { begin(intent.getIntExtra("code", Activity.RESULT_CANCELED), data) } catch (e: Exception) { finish("No se pudo capturar la pantalla: " + (e.message ?: e.javaClass.simpleName)) }
         return START_NOT_STICKY
@@ -263,12 +268,18 @@ class ScreenShareService : Service() {
                 val up = u
                 Thread({
                     try {
-                        while (running) when (up.readControl()) {
-                            ScreenUp.NEED_KEY -> q.restart()
-                            ScreenUp.END -> { finish("Se cerró la ventana en el PC."); return@Thread }
+                        while (running) {
+                            val r = up.read()
+                            when (r.type) {
+                                ScreenUp.NEED_KEY -> q.restart()
+                                ScreenUp.END -> { finish("Se cerró la ventana en el PC."); return@Thread }
+                                else -> if (r.type >= PhoneGate.ASK) PhoneControl.onRecord(applicationContext, up, full, r.type, r.data)
+                            }
                         }
                     } catch (e: Exception) { up.close() }
+                    PhoneControl.gone(up)
                 }, "boya-avisos").start()
+                caps(u)
                 q.restart()
                 while (running) {
                     val i = q.take(1000)
@@ -278,6 +289,7 @@ class ScreenShareService : Service() {
                 u.close()
                 return
             } catch (e: Exception) {
+                PhoneControl.gone(u)
                 u?.close()
                 if (!running) return
                 val now = System.currentTimeMillis()
@@ -289,16 +301,23 @@ class ScreenShareService : Service() {
         }
     }
 
+    /** Le dice al PC si puede pedir el control. */
+    private fun caps(u: ScreenUp) = PhoneControl.tell(u, PhoneGate.CAPS, byteArrayOf(PhoneControl.state(applicationContext, full).toByte()))
+
     private fun notification(): android.app.Notification {
+        val ctl = PhoneControl.active
+        val stopCtl = PendingIntent.getService(this, 3, Intent(this, ScreenShareService::class.java).setAction(ACT_STOP_CTL), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val stop = PendingIntent.getService(this, 1, Intent(this, ScreenShareService::class.java).setAction(ACT_STOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val open = PendingIntent.getActivity(this, 2, Intent(this, ScreenShareActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         return NotificationCompat.Builder(this, Notif.CH_SHARE)
             .setSmallIcon(R.drawable.ic_stat_screen)
-            .setContentTitle("Tu pantalla se ve en el PC")
-            .setContentText("Se ve todo lo que hagas, también los avisos.")
+            .setContentTitle(if (ctl) "El PC controla tu móvil" else "Tu pantalla se ve en el PC")
+            .setContentText(if (ctl) "Si tocas la pantalla, mandas tú. Bloquear el móvil lo corta." else "Se ve todo lo que hagas, también los avisos.")
             .setContentIntent(open)
+            .also { if (ctl) it.addAction(0, "Dejar de controlar", stopCtl) }
             .addAction(0, "Dejar de compartir", stop)
             .setOngoing(true)
+            .setOnlyAlertOnce(true)
             .build()
     }
 
@@ -310,6 +329,8 @@ class ScreenShareService : Service() {
         // se deja un momento para que salga el aviso de fin; luego se corta la conexión, que también despierta al hilo que la escucha
         val c = conn
         conn = null
+        PhoneControl.gone(c)
+        PhoneControl.onChange = null
         Handler(Looper.getMainLooper()).postDelayed({ Thread { c?.close() }.start() }, 400)
         val p = projection
         projection = null

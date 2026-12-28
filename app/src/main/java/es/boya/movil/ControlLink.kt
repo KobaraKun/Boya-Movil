@@ -153,6 +153,11 @@ class TouchMouse(private val out: Out, private val slop: Float, private val whee
         const val FLING_TAU = 325f      // cuánto dura la inercia
     }
 
+    // ajustes del usuario (Pantalla y control)
+    var speed = 1f
+    var inertia = true
+    var holdMs = HOLD_MS
+
     private var s = S.IDLE
     private var x0 = 0f
     private var y0 = 0f
@@ -180,7 +185,7 @@ class TouchMouse(private val out: Out, private val slop: Float, private val whee
         x0 = x; y0 = y; lx = x; ly = y
         trace.clear(); traceT = now; trace.addLast(floatArrayOf(0f, x, y))
         s = S.PRESSED
-        out.timer(HOLD_MS)
+        out.timer(holdMs)
     }
 
     fun move(x: Float, y: Float, now: Long) {
@@ -197,8 +202,8 @@ class TouchMouse(private val out: Out, private val slop: Float, private val whee
     }
 
     private fun scroll(x: Float, y: Float, now: Long, all: Boolean) {
-        restX -= (x - lx) * 120f / wheelPx
-        restY += (y - ly) * 120f / wheelPx
+        restX -= (x - lx) * speed * 120f / wheelPx
+        restY += (y - ly) * speed * 120f / wheelPx
         lx = x
         ly = y
         wheel(now, all)
@@ -245,6 +250,7 @@ class TouchMouse(private val out: Out, private val slop: Float, private val whee
 
     /** Velocidad de los últimos 90 ms. Si el dedo se paró antes de levantarlo, no hay inercia. */
     private fun startFling(now: Long): Boolean {
+        if (!inertia) return false
         val t = (now - traceT).toFloat()
         val b = trace.last()
         val a = trace.firstOrNull { t - it[0] <= 90f } ?: return false
@@ -270,8 +276,8 @@ class TouchMouse(private val out: Out, private val slop: Float, private val whee
         val dt = (now - flingT).coerceIn(0L, 100L).toFloat()
         flingT = now
         val k = Math.exp((-dt / FLING_TAU).toDouble()).toFloat()
-        restX -= vx * FLING_TAU * (1 - k) * 120f / wheelPx
-        restY += vy * FLING_TAU * (1 - k) * 120f / wheelPx
+        restX -= vx * FLING_TAU * (1 - k) * speed * 120f / wheelPx
+        restY += vy * FLING_TAU * (1 - k) * speed * 120f / wheelPx
         vx *= k
         vy *= k
         if (Math.abs(vx + vy) < slop * 0.006f) { stopFling(); wheel(now, true); return false }

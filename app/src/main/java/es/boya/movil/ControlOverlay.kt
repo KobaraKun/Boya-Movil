@@ -80,6 +80,10 @@ class ControlOverlay(private val act: Activity, private val root: FrameLayout, p
     // ---------- empezar y terminar ----------
     fun start(l: ControlLink) {
         link = l
+        val p = ScreenPrefs(act)
+        mouse.speed = p.speed
+        mouse.inertia = p.inertia
+        mouse.holdMs = p.hold.toLong()
         paused = false
         active = true
         zoom = 1f; tx = 0f; ty = 0f; shift = 0f

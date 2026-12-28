@@ -152,7 +152,7 @@ class Finger(private val io: Io) {
  * Lo que el PC puede hacer en el móvil, y nada más. Cada orden lleva la clave de un solo uso que se dio al aceptar: una orden grabada
  * de otra sesión no vale. Si alguien toca el móvil, el PC se queda en pausa.
  */
-class PhoneGate(private val token: ByteArray, private val phone: Phone, private val finger: Finger, private val now: () -> Long) {
+class PhoneGate(private val token: ByteArray, private val phone: Phone, private val finger: Finger, private val idleMs: Long = IDLE_MS, private val pauseMs: Long = PAUSE_MS, private val now: () -> Long) {
     companion object {
         // del PC al móvil
         const val ASK = 50
@@ -250,8 +250,8 @@ class PhoneGate(private val token: ByteArray, private val phone: Phone, private 
         val t = now()
         if (t - lastBeat > BEAT_MS) return finish(LOST)
         if (phone.locked()) return finish(LOCKED)
-        if (t - lastOrder > IDLE_MS) return finish(IDLE)
-        if (paused && t - touchedAt >= PAUSE_MS) { paused = false; phone.tell(FREE, null) }
+        if (t - lastOrder > idleMs) return finish(IDLE)
+        if (paused && t - touchedAt >= pauseMs) { paused = false; phone.tell(FREE, null) }
     }
 
     private fun refuse(why: Int) {

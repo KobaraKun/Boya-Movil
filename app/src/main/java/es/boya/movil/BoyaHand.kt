@@ -170,7 +170,8 @@ class BoyaHand : AccessibilityService(), PhoneGate.Phone, Finger.Io {
             h = Handler(th.looper)
             val f = Finger(this)
             finger = f
-            gate = PhoneGate(token, this, f) { SystemClock.elapsedRealtime() }
+            val p = ScreenPrefs(this)
+            gate = PhoneGate(token, this, f, p.idleMin * 60_000L, p.pauseSecs * 1000L) { SystemClock.elapsedRealtime() }
             shut = SHUT + sensitiveApps()
             lastPkg = ""
             busyWith = up

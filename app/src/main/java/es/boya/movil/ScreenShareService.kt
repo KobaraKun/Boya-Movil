@@ -261,7 +261,7 @@ class ScreenShareService : Service() {
                 u = t.up
                 conn = u
                 val code = u.connect(t.host, t.port, t.sealed)
-                if (code == 403) { finish("Boya no lo permite: actívalo en Ajustes → Boya Móvil del PC."); return }
+                if (code == 403) { finish("Boya no lo permite: actívalo en Ajustes → Pantalla y control del PC."); return }
                 if (code != 101) { finish("Actualiza Boya en el PC (hace falta la 0.39 o posterior)."); return }
                 downSince = 0L
                 set(true, "Compartiendo la pantalla con el PC.")

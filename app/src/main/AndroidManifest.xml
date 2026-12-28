@@ -83,7 +83,7 @@
         <activity android:name=".LiveActivity" android:exported="false" />
 
         <!-- Ver la pantalla del PC -->
-        <activity android:name=".ScreenViewActivity" android:exported="false" android:windowSoftInputMode="adjustResize" android:screenOrientation="sensorLandscape" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".ScreenViewActivity" android:exported="false" android:windowSoftInputMode="adjustResize" android:screenOrientation="userPortrait" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" />
 
         <!-- Compartir → Boya: manda un texto o enlace de cualquier app al PC -->
         <activity
@@ -111,6 +111,7 @@
         </activity>
 
         <!-- Enseñar la pantalla del móvil en el PC -->
+        <activity android:name=".ScreenTuneActivity" android:exported="false" />
         <activity android:name=".ScreenShareActivity" android:exported="false" android:launchMode="singleTop" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" />
         <service android:name=".ScreenShareService" android:exported="false" android:foregroundServiceType="mediaProjection" />
 

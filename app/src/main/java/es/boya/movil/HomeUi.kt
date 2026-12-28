@@ -209,6 +209,24 @@ internal fun SetRow(
     }
 }
 
+/** Fila de ajustes que lleva a otra pantalla. */
+@Composable
+internal fun NavRow(title: String, summary: String, @DrawableRes icon: Int, color: Color, onClick: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Column(Modifier.group(first = false, last = false)) {
+        Line()
+        Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Chip(icon, color, 38, cs.surfaceVariant)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(summary, fontSize = 12.5.sp, color = cs.onSurfaceVariant)
+            }
+            Text("›", fontSize = 22.sp, color = cs.onSurfaceVariant)
+        }
+    }
+}
+
 /** Fila suelta dentro de la lista de ajustes (las apps del filtro). */
 @Composable
 internal fun GroupItem(content: @Composable () -> Unit) {

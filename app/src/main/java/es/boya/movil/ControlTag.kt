@@ -25,7 +25,10 @@ class ControlTag(private val ctx: Context, pc: String, private val cut: () -> Un
     private val sp = ctx.getSharedPreferences("boya_scr", Context.MODE_PRIVATE)
     private val main = Handler(Looper.getMainLooper())
     private val d = ctx.resources.displayMetrics.density
+    private val prefs = ScreenPrefs(ctx)
+    private val k = when (prefs.tagSize) { 0 -> 0.8f; 2 -> 1.35f; else -> 1f }
     private fun dp(v: Int) = (v * d + 0.5f).toInt()
+    private fun sz(v: Int) = (v * d * k + 0.5f).toInt()   // lo que crece con el ajuste de tamaño
     private val name = "Lo controla $pc"
     private var left = sp.getBoolean("tagleft", false)
     private var shown = false
@@ -35,14 +38,14 @@ class ControlTag(private val ctx: Context, pc: String, private val cut: () -> Un
     private val dot = View(ctx).also { it.background = round(RED, 99) }
     private val text = TextView(ctx).also {
         it.text = name
-        it.textSize = 13f
+        it.textSize = 13f * k
         it.setTextColor(Color.WHITE)
         it.setPadding(dp(9), 0, dp(4), 0)
         it.maxLines = 1
     }
     private val stop = TextView(ctx).also {
         it.text = "Cortar"
-        it.textSize = 13f
+        it.textSize = 13f * k
         it.setTextColor(Color.WHITE)
         it.background = round(RED, 99)
         it.gravity = Gravity.CENTER
@@ -60,10 +63,10 @@ class ControlTag(private val ctx: Context, pc: String, private val cut: () -> Un
     }
     private val bar = View(ctx)
     // la zona que se toca es más ancha que la pestaña que se ve
-    private val tab = FrameLayout(ctx).also { it.addView(bar, FrameLayout.LayoutParams(dp(9), dp(56))) }
+    private val tab = FrameLayout(ctx).also { it.addView(bar, FrameLayout.LayoutParams(sz(9), sz(56))) }
     private val root = FrameLayout(ctx).also {
         it.addView(pill, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT))
-        it.addView(tab, FrameLayout.LayoutParams(dp(24), dp(56)))
+        it.addView(tab, FrameLayout.LayoutParams(maxOf(dp(24), sz(24)), sz(56)))
     }
 
     private val lp = WindowManager.LayoutParams(
@@ -76,7 +79,6 @@ class ControlTag(private val ctx: Context, pc: String, private val cut: () -> Un
         val RED = Color.parseColor("#E5394B")
         val AMBER = Color.parseColor("#F0A72E")
         val DARK = Color.parseColor("#F0101016")
-        const val OPEN_MS = 4000L
     }
 
     private fun round(color: Int, r: Int) = GradientDrawable().also { it.setColor(color); it.cornerRadius = r * d }
@@ -104,7 +106,7 @@ class ControlTag(private val ctx: Context, pc: String, private val cut: () -> Un
     private fun set(o: Boolean) {
         open = o
         main.removeCallbacks(fold)
-        if (o) main.postDelayed(fold, OPEN_MS)
+        if (o) main.postDelayed(fold, prefs.tagSecs * 1000L)
         pill.visibility = if (o) View.VISIBLE else View.GONE
         tab.visibility = if (o) View.GONE else View.VISIBLE
         bar.background = bar.background ?: round(RED, 6)

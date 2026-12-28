@@ -359,6 +359,7 @@ class MainActivity : ComponentActivity() {
                     Note("Las órdenes van cifradas con la clave de vinculación. Con el móvil en reposo profundo pueden tardar; pon la batería en «Sin restricciones».")
                 }
             }
+            if (linked) item(key = "s:scr") { NavRow("Pantalla y control", "Velocidad, seguridad y aviso lateral", R.drawable.ic_s_mouse, MaterialTheme.colorScheme.primary) { go(ScreenTuneActivity::class.java) } }
             item(key = "s:apps") {
                 SetRow("Qué apps se envían", if (blocked.isEmpty()) "Todas" else "${blocked.size} bloqueadas", R.drawable.ic_h_apps, MaterialTheme.colorScheme.primary, startOpen = appsOpen, onToggle = { appsOpen = it }) {
                     Note("Activa solo las apps cuyos avisos quieres ver en la isla.")

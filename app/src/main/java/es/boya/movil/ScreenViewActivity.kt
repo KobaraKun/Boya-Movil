@@ -1,6 +1,8 @@
 package es.boya.movil
 
 import android.app.KeyguardManager
+import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.graphics.Color
 import android.hardware.biometrics.BiometricManager
 import android.hardware.biometrics.BiometricPrompt
@@ -18,15 +20,22 @@ import android.view.SurfaceView
 import android.view.View
 import android.view.WindowManager
 import android.widget.Button
-import android.widget.CheckBox
 import android.widget.FrameLayout
-import android.widget.LinearLayout
-import android.widget.ScrollView
-import android.widget.SeekBar
-import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.unit.dp
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -41,39 +50,36 @@ import java.util.concurrent.Executors
 class ScreenViewActivity : ComponentActivity(), SurfaceHolder.Callback {
     private lateinit var root: FrameLayout
     private lateinit var surface: SurfaceView
-    private lateinit var panel: LinearLayout
-    private lateinit var panelHost: ScrollView
-    private lateinit var status: TextView
-    private lateinit var monRow: LinearLayout
+    private lateinit var panel: ComposeView
     private lateinit var closeBtn: Button
-    private lateinit var ctlBox: CheckBox
-    private lateinit var ctlNote: TextView
     private lateinit var overlay: ControlOverlay
-    private val unlock = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> if (r.resultCode == RESULT_OK) begin(true) else status.text = "Sin confirmar que eres tú no se puede controlar." }
+    private var status by mutableStateOf("")
+    private var screens by mutableStateOf<List<Pair<Int, String>>>(emptyList())
+    private var canCtl by mutableStateOf(false)
+    private var asked by mutableStateOf(false)
+    private var wantCtl by mutableStateOf(false)
+    private var busy by mutableStateOf(false)
+    private val unlock = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> if (r.resultCode == RESULT_OK) begin(true) else status = "Sin confirmar que eres tú no se puede controlar." }
 
     @Volatile private var running = false
     @Volatile private var holder: SurfaceHolder? = null
     @Volatile private var stream: ScreenStream? = null
     private var worker: Thread? = null
-    private var q = "mid"
-    private var mon = 0
-    private var fps = 30
-    private lateinit var fpsLabel: TextView
-    private val qBtns = HashMap<String, Button>()
-    private val monBtns = ArrayList<Pair<Int, Button>>()
+    @Volatile private var playing = false
+    private var q by mutableStateOf("mid")
+    private var mon by mutableStateOf(0)
+    private var fps by mutableStateOf(30)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        val ic = WindowInsetsControllerCompat(window, window.decorView)
-        ic.hide(WindowInsetsCompat.Type.systemBars())
-        ic.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         val sp = getSharedPreferences("boya_scr", MODE_PRIVATE)
         q = sp.getString("q", "mid") ?: "mid"
         if (q !in listOf("low", "mid", "high")) q = "mid"
         mon = sp.getInt("mon", 0)
         fps = sp.getInt("fps", 30).coerceIn(10, 120)
+        wantCtl = sp.getBoolean("ctl", false)
 
         root = FrameLayout(this)
         root.setBackgroundColor(Color.BLACK)
@@ -81,65 +87,10 @@ class ScreenViewActivity : ComponentActivity(), SurfaceHolder.Callback {
         surface.holder.addCallback(this)
         root.addView(surface, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
 
-        panel = LinearLayout(this)
-        panel.orientation = LinearLayout.VERTICAL
-        panel.gravity = Gravity.CENTER
-        panel.setPadding(48, 24, 48, 24)
-        panel.addView(label("Ver la pantalla del PC", 20f, Color.WHITE))
-        panel.addView(label("El PC te pedirá permiso cada vez.", 13f, Color.parseColor("#AAAAAA")))
-        panel.addView(label("Pantalla", 13f, Color.parseColor("#AAAAAA")).also { it.setPadding(0, 20, 0, 4) })
-        monRow = LinearLayout(this)
-        monRow.orientation = LinearLayout.HORIZONTAL
-        monRow.gravity = Gravity.CENTER
-        panel.addView(monRow)
-        panel.addView(label("Calidad", 13f, Color.parseColor("#AAAAAA")).also { it.setPadding(0, 16, 0, 4) })
-        val qRow = LinearLayout(this)
-        qRow.orientation = LinearLayout.HORIZONTAL
-        qRow.gravity = Gravity.CENTER
-        for ((k, t) in listOf("low" to "Baja", "mid" to "Media", "high" to "Alta")) {
-            val b = Button(this)
-            b.text = t
-            b.isAllCaps = false
-            b.setOnClickListener { q = k; getSharedPreferences("boya_scr", MODE_PRIVATE).edit().putString("q", k).apply(); paintChoices() }
-            qBtns[k] = b
-            qRow.addView(b)
-        }
-        panel.addView(qRow)
-        fpsLabel = label("", 13f, Color.parseColor("#AAAAAA"))
-        fpsLabel.setPadding(0, 16, 0, 4)
-        panel.addView(fpsLabel)
-        val bar = SeekBar(this)
-        bar.max = 22   // 10, 15, 20 … 120 FPS
-        bar.progress = (fps - 10) / 5
-        paintFps()
-        bar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) { fps = 10 + p * 5; paintFps() }
-            override fun onStartTrackingTouch(sb: SeekBar?) {}
-            override fun onStopTrackingTouch(sb: SeekBar?) { getSharedPreferences("boya_scr", MODE_PRIVATE).edit().putInt("fps", fps).apply() }
-        })
-        panel.addView(bar, LinearLayout.LayoutParams(720, LinearLayout.LayoutParams.WRAP_CONTENT))
-        ctlBox = CheckBox(this)
-        ctlBox.text = "Controlar también el ratón y el teclado"
-        ctlBox.setTextColor(Color.WHITE)
-        ctlBox.isEnabled = false
-        ctlBox.setOnCheckedChangeListener { _, v -> if (ctlBox.isEnabled) getSharedPreferences("boya_scr", MODE_PRIVATE).edit().putBoolean("ctl", v).apply() }
-        panel.addView(ctlBox, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).also { it.setMargins(0, 16, 0, 0) })
-        ctlNote = label("", 12f, Color.parseColor("#AAAAAA"))
-        panel.addView(ctlNote)
-        val go = Button(this)
-        go.text = "Ver"
-        go.isAllCaps = false
-        go.filterTouchesWhenObscured = true   // que otra app no pueda engañarte poniéndose encima
-        go.setOnClickListener { if (ctlBox.isEnabled && ctlBox.isChecked) confirmUser() else begin(false) }
-        panel.addView(go)
-        status = label("", 13f, Color.parseColor("#FFCC66"))
-        status.setPadding(0, 16, 0, 0)
-        panel.addView(status)
-        panelHost = ScrollView(this)
-        panelHost.isFillViewport = true
-        panelHost.setBackgroundColor(Color.parseColor("#E6050506"))
-        panelHost.addView(panel, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
-        root.addView(panelHost, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        panel = ComposeView(this)
+        panel.filterTouchesWhenObscured = true   // que otra app no pueda engañarte poniéndose encima
+        panel.setContent { Panel() }
+        root.addView(panel, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
 
         closeBtn = Button(this)
         closeBtn.text = "Cerrar"
@@ -155,27 +106,47 @@ class ScreenViewActivity : ComponentActivity(), SurfaceHolder.Callback {
         setContentView(root)
         ViewCompat.setOnApplyWindowInsetsListener(root) { _, i -> overlay.keyboard(i.getInsets(WindowInsetsCompat.Type.ime()).bottom); i }
         if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)   // la pantalla del PC no se queda en «apps recientes»
-        paintChoices()
         loadScreens()
     }
 
-    private fun label(t: String, size: Float, color: Int): TextView {
-        val v = TextView(this)
-        v.text = t
-        v.textSize = size
-        v.setTextColor(color)
-        v.gravity = Gravity.CENTER
-        return v
+    @Composable
+    private fun Panel() {
+        BoyaPage("Ver el PC", "El PC te pedirá permiso cada vez", { finish() }) {
+            item(key = "v:pic") { PcPicture(screens.firstOrNull { it.first == mon }?.second ?: "") }
+            item(key = "v:img") {
+                Group("Imagen") {
+                    if (screens.size > 1) Field("Pantalla") { Seg(screens.map { it.second }, screens.indexOfFirst { it.first == mon }) { mon = screens[it].first; save { putInt("mon", mon) } } }
+                    QualityFields(q, fps, true, { q = it; save { putString("q", it) } }, { fps = it; save { putInt("fps", it) } })
+                }
+            }
+            item(key = "v:ctl") {
+                val c = MaterialTheme.colorScheme.primary
+                Group("Control") {
+                    SwitchLine("Usar ratón y teclado", if (canCtl) "Lo aceptas en el PC cada vez" else if (asked) "Actívalo en el PC: Boya → Ajustes → Pantalla y control" else "Preguntando al PC…", R.drawable.ic_s_mouse, c, canCtl && wantCtl, canCtl) { wantCtl = it; save { putBoolean("ctl", it) } }
+                    Rule()
+                    Line2("Ajustes de control", "Velocidad, inercia, pulsación larga", R.drawable.ic_s_wheel, c, { startActivity(Intent(this@ScreenViewActivity, ScreenTuneActivity::class.java)) }) { Arrow() }
+                }
+            }
+            item(key = "v:go") {
+                Column(Modifier.fillMaxWidth().padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (status.isNotEmpty()) Banner(status, if (busy) Tone.INFO else Tone.WARN)
+                    Primary("Ver el PC", !busy) { if (canCtl && wantCtl) confirmUser() else begin(false) }
+                }
+            }
+        }
     }
 
-    private fun paintFps() { fpsLabel.text = "Fluidez: $fps FPS" + (if (fps > 60) " (solo si el PC y el Wi-Fi aguantan)" else "") }
+    private fun save(f: android.content.SharedPreferences.Editor.() -> Unit) { val e = getSharedPreferences("boya_scr", MODE_PRIVATE).edit(); e.f(); e.apply() }
 
-    private fun paintChoices() {
-        for ((k, b) in qBtns) b.alpha = if (k == q) 1f else 0.45f
-        for ((i, b) in monBtns) b.alpha = if (i == mon) 1f else 0.45f
+    /** Se elige en vertical y con la barra de Android; el PC se ve apaisado y a pantalla completa. */
+    private fun wide(on: Boolean) {
+        requestedOrientation = if (on) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT
+        val ic = WindowInsetsControllerCompat(window, window.decorView)
+        ic.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        if (on) ic.hide(WindowInsetsCompat.Type.systemBars()) else ic.show(WindowInsetsCompat.Type.systemBars())
     }
 
-    private fun setStatus(t: String) { runOnUiThread { status.text = t } }
+    private fun setStatus(t: String) { runOnUiThread { status = t } }
 
     /** Pregunta al PC qué pantallas tiene. */
     private fun loadScreens() {
@@ -184,40 +155,34 @@ class ScreenViewActivity : ComponentActivity(), SurfaceHolder.Callback {
             val r = try { Remote.request(app, JSONObject().put("type", "scr-info")) } catch (e: Exception) { null }
             val j = r?.json
             runOnUiThread {
-                if (r == null || r.code != 200 || j == null) { status.text = "No se puede hablar con el PC. ¿Está Boya abierta en el mismo Wi-Fi?"; return@runOnUiThread }
-                if (!j.optBoolean("on", true)) { status.text = "El PC no deja ver su pantalla (ajuste en Boya → Ajustes → Móvil)."; return@runOnUiThread }
+                if (r == null || r.code != 200 || j == null) { status = "No se puede hablar con el PC. ¿Está Boya abierta en el mismo Wi-Fi?"; return@runOnUiThread }
+                if (!j.optBoolean("on", true)) { status = "El PC no deja ver su pantalla (Boya → Ajustes → Pantalla y control)."; return@runOnUiThread }
                 val can = j.optBoolean("ctl", false)
-                ctlNote.text = if (can) "Te pedirá la huella o el PIN del móvil." else "Para controlar, actívalo en el PC: Boya → Ajustes → Boya Móvil."
-                ctlBox.isChecked = can && getSharedPreferences("boya_scr", MODE_PRIVATE).getBoolean("ctl", false)
-                ctlBox.isEnabled = can
+                canCtl = can
+                asked = true
                 val arr = j.optJSONArray("screens")
-                monRow.removeAllViews()
-                monBtns.clear()
+                val list = ArrayList<Pair<Int, String>>()
                 if (arr != null) for (i in 0 until arr.length()) {
                     val s = arr.optJSONArray(i) ?: continue
-                    val idx = s.optInt(0)
-                    val b = Button(this)
-                    b.text = s.optString(1, "Pantalla")
-                    b.isAllCaps = false
-                    b.setOnClickListener { mon = idx; getSharedPreferences("boya_scr", MODE_PRIVATE).edit().putInt("mon", idx).apply(); paintChoices() }
-                    monBtns.add(idx to b)
-                    monRow.addView(b)
+                    list.add(s.optInt(0) to s.optString(1, "Pantalla"))
                 }
-                if (monBtns.none { it.first == mon }) mon = monBtns.firstOrNull()?.first ?: 0
-                paintChoices()
+                screens = list
+                if (list.none { it.first == mon }) mon = list.firstOrNull()?.first ?: 0
             }
         }.start()
     }
 
     override fun surfaceCreated(h: SurfaceHolder) { holder = h }
     override fun surfaceChanged(h: SurfaceHolder, format: Int, width: Int, height: Int) { holder = h }
-    override fun surfaceDestroyed(h: SurfaceHolder) { holder = null; if (running) stopAll() }
+    // al girar para empezar a ver, Android puede rehacer la superficie: solo se corta si ya se estaba viendo
+    override fun surfaceDestroyed(h: SurfaceHolder) { holder = null; if (running && playing) stopAll() }
 
-    override fun onStop() { super.onStop(); stopAll(); panelHost.visibility = View.VISIBLE; closeBtn.visibility = View.GONE }
+    override fun onStop() { super.onStop(); stopAll(); busy = false; wide(false); panel.visibility = View.VISIBLE; closeBtn.visibility = View.GONE }
     override fun onDestroy() { stopAll(); super.onDestroy() }
 
     private fun stopAll() {
         running = false
+        playing = false
         if (overlay.running) overlay.stop()
         val s = stream
         if (s != null) Thread { s.close() }.start()   // despierta al hilo que espera datos (cerrar es red: fuera del hilo principal)
@@ -226,7 +191,7 @@ class ScreenViewActivity : ComponentActivity(), SurfaceHolder.Callback {
     /** Antes de controlar el PC hay que demostrar que eres tú: huella, cara o PIN del móvil. */
     private fun confirmUser() {
         val km = getSystemService(KEYGUARD_SERVICE) as KeyguardManager
-        if (!km.isDeviceSecure) { status.text = "Pon un bloqueo de pantalla (PIN o huella) en el móvil para poder controlar el PC."; return }
+        if (!km.isDeviceSecure) { status = "Pon un bloqueo de pantalla (PIN o huella) en el móvil para poder controlar el PC."; return }
         if (Build.VERSION.SDK_INT >= 30) {
             BiometricPrompt.Builder(this)
                 .setTitle("Controlar el PC")
@@ -235,7 +200,7 @@ class ScreenViewActivity : ComponentActivity(), SurfaceHolder.Callback {
                 .build()
                 .authenticate(CancellationSignal(), mainExecutor, object : BiometricPrompt.AuthenticationCallback() {
                     override fun onAuthenticationSucceeded(r: BiometricPrompt.AuthenticationResult?) { begin(true) }
-                    override fun onAuthenticationError(code: Int, msg: CharSequence?) { status.text = "Sin confirmar que eres tú no se puede controlar." }
+                    override fun onAuthenticationError(code: Int, msg: CharSequence?) { status = "Sin confirmar que eres tú no se puede controlar." }
                 })
         } else {
             @Suppress("DEPRECATION") val i = km.createConfirmDeviceCredentialIntent("Controlar el PC", "Confirma que eres tú")
@@ -245,9 +210,11 @@ class ScreenViewActivity : ComponentActivity(), SurfaceHolder.Callback {
 
     private fun begin(ctl: Boolean) {
         if (running) return
-        if (worker?.isAlive == true) { status.text = "Cerrando la sesión anterior… prueba en unos segundos."; return }
+        if (worker?.isAlive == true) { status = "Cerrando la sesión anterior… prueba en unos segundos."; return }
         running = true
-        status.text = "Pidiendo la pantalla al PC…"
+        playing = false
+        busy = true
+        status = "Pidiendo la pantalla al PC…"
         val app = applicationContext
         val sid = randomSid()
         val m = mon
@@ -264,7 +231,7 @@ class ScreenViewActivity : ComponentActivity(), SurfaceHolder.Callback {
 
     private fun fail(msg: String) {
         running = false
-        runOnUiThread { if (overlay.running) overlay.stop(); status.text = msg; panelHost.visibility = View.VISIBLE; closeBtn.visibility = View.GONE }
+        runOnUiThread { if (overlay.running) overlay.stop(); status = msg; busy = false; wide(false); panel.visibility = View.VISIBLE; closeBtn.visibility = View.GONE }
     }
 
     private fun session(app: android.content.Context, sid: String, mon: Int, quality: String, fps: Int, ctl: Boolean) {
@@ -293,12 +260,17 @@ class ScreenViewActivity : ComponentActivity(), SurfaceHolder.Callback {
             val h = cfg.optInt("h", 720)
             val mime = if (cfg.optString("codec") == "vp8") MediaFormat.MIMETYPE_VIDEO_VP8 else MediaFormat.MIMETYPE_VIDEO_AVC
 
-            // 2) Esperar a la superficie y arrancar el decodificador
+            // 2) Girar, esperar a la superficie y arrancar el decodificador
+            runOnUiThread { if (running) { panel.visibility = View.GONE; wide(true) } }
+            var turned = 0
+            while (running && turned < 1500 && root.width <= root.height) { Thread.sleep(50); turned += 50 }
+            Thread.sleep(120)   // que la superficie nueva se asiente
             var sh: SurfaceHolder? = holder
             var waited = 0
             while ((sh == null || !sh.surface.isValid) && waited < 5000 && running) { Thread.sleep(50); waited += 50; sh = holder }
             if (sh == null || !sh.surface.isValid) { fail("No hay superficie para el vídeo."); return }
-            runOnUiThread { fit(w, h); panelHost.visibility = View.GONE; closeBtn.visibility = View.VISIBLE; displayRate(fps) }
+            playing = true
+            runOnUiThread { fit(w, h); status = ""; panel.visibility = View.GONE; closeBtn.visibility = View.VISIBLE; displayRate(fps) }
             if (cfg.optBoolean("ctl", false)) control(app, sid) else if (ctl) runOnUiThread { Toast.makeText(this, "En el PC han elegido «Solo ver».", Toast.LENGTH_LONG).show() }
             if (playStream(app, sid, mime, w, h, sh.surface, fps)) return
             // El PC tiene una Boya anterior a la 0.37: se sigue pidiendo imagen a imagen

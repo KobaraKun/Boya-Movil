@@ -35,6 +35,8 @@ class ScreenShareActivity : ComponentActivity() {
     private lateinit var ctlAcc: Button
     private lateinit var ctlOff: CheckBox
     private lateinit var tip: TextView
+    private var hid: TextView? = null
+    private var hidGo: Button? = null
 
     private val ask = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         val d = r.data
@@ -92,6 +94,16 @@ class ScreenShareActivity : ComponentActivity() {
         tip = label("", 13f, grey)
         tip.setPadding(0, 48, 0, 0)
         box.addView(tip)
+        // Android 15 o posterior tapa el texto de los avisos al compartir; solo se cambia en las opciones de desarrollador
+        if (Build.VERSION.SDK_INT >= 35) {
+            val t = label("", 13f, grey)
+            t.setPadding(0, 40, 0, 0)
+            box.addView(t)
+            hid = t
+            val go = step("") { open(Intent(if (developer()) Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS else Settings.ACTION_DEVICE_INFO_SETTINGS)) }
+            box.addView(go, gap(12))
+            hidGo = go
+        }
         // controlar el móvil desde el PC
         ctl = check("Dejar que el PC controle este móvil") { on -> if (on != PhoneControl.allowed(this)) { PhoneControl.allow(this, on); paint() } }
         box.addView(ctl, gap(56))
@@ -134,6 +146,8 @@ class ScreenShareActivity : ComponentActivity() {
         return b
     }
 
+    private fun developer() = Settings.Global.getInt(contentResolver, Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0) != 0
+
     private fun open(i: Intent) { try { startActivity(i) } catch (e: Exception) { status.text = "No se pudo abrir esa pantalla. Búscala en Ajustes." } }
 
     override fun onStart() { super.onStart(); ScreenShareService.onChange = { paint() }; paint() }
@@ -165,6 +179,12 @@ class ScreenShareActivity : ComponentActivity() {
             else if (!ready) "Falta el permiso de Android. El paso 1 está en los tres puntos de arriba a la derecha (si no sale, sáltalo). En el 2, busca «Boya Móvil» en las apps instaladas."
             else if (PhoneControl.active) "El PC está controlando este móvil."
             else "Listo. Comparte la pantalla y pulsa «Controlar» en la ventana del PC. No podrá tocar los Ajustes, las instalaciones ni Boya Móvil. Si la app de tu banco se queja, marca lo de abajo."
+        val dev = developer()
+        hid?.text = "¿Los avisos salen sin texto? Lo hace Android para que no se vean códigos ni mensajes privados. " +
+            (if (dev) "Para quitarlo, busca ahí la opción de las protecciones al compartir pantalla y enciende «Desactivar». Vuelve a compartir para que se note."
+            else "Para quitarlo hacen falta las opciones de desarrollador: entra en «Información de software», toca 7 veces «Número de compilación» y vuelve aquí.") +
+            " Mientras esté quitado, quien vea la pantalla en el PC podrá leer también los códigos que te lleguen."
+        hidGo?.text = if (dev) "Abrir las opciones de desarrollador" else "Abrir «Acerca del teléfono»"
         tip.text = (if (allow) "Se compartirá la pantalla entera. " else "Android te preguntará qué compartir: elige «Pantalla completa» para verlo todo o una sola app. ") + "Se verán también los avisos que lleguen. Las apps protegidas (banca, Netflix…) salen en negro."
     }
 

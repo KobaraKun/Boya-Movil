@@ -130,7 +130,7 @@ object Typing {
 
 /**
  * Convierte los toques en ratón. Dedo: tocar = clic, mantener = clic derecho, mantener y arrastrar = seleccionar, deslizar = rueda (con inercia al soltar), dos dedos = ampliar.
- * Lápiz: acercarlo mueve el ratón, tocar = clic, mantener quieto (o el botón del lápiz) = clic derecho, tocar y mover enseguida = arrastrar.
+ * Lápiz: igual que el dedo y, además, acercarlo mueve el ratón. Con su botón pulsado, tocar = clic derecho y arrastrar = seleccionar sin esperar.
  * Las coordenadas son las de la vista; quien recibe las pasa a la pantalla del PC. Los tiempos, en ms.
  */
 class TouchMouse(private val out: Out, private val slop: Float, private val wheelPx: Float) {
@@ -144,7 +144,7 @@ class TouchMouse(private val out: Out, private val slop: Float, private val whee
         fun timer(ms: Long)      // 0 = quitarlo
         fun fling()              // hay inercia: llamar a tick() en cada fotograma mientras devuelva true
     }
-    private enum class S { IDLE, PRESSED, SCROLL, HELD, DRAG, ZOOM, PEN_WAIT, PEN_HELD, PEN_OFF, PEN }
+    private enum class S { IDLE, PRESSED, SCROLL, HELD, DRAG, ZOOM, BUTTON }
 
     companion object {
         const val HOLD_MS = 420L
@@ -164,7 +164,6 @@ class TouchMouse(private val out: Out, private val slop: Float, private val whee
     private var tapX = 0f
     private var tapY = 0f
     private var span = 0f
-    private var penB = 0
     private var wheelT = 0L
 
     // inercia: últimas posiciones del dedo, y velocidad (px/ms) mientras la página sigue sola
@@ -190,6 +189,7 @@ class TouchMouse(private val out: Out, private val slop: Float, private val whee
             // lo recorrido hasta aquí también cuenta: lx, ly siguen donde se apoyó el dedo
             S.PRESSED -> if (far(x, y, 1f)) { out.timer(0); s = S.SCROLL; restX = 0f; restY = 0f; wheelT = 0; scroll(x, y, now, false) }
             S.HELD -> if (far(x, y, 1.6f)) { s = S.DRAG; lx = x; ly = y; out.down(0, x0, y0); out.move(x, y) }
+            S.BUTTON -> if (far(x, y, 0.5f)) { s = S.DRAG; lx = x; ly = y; out.down(0, x0, y0); out.move(x, y) }
             S.DRAG -> { lx = x; ly = y; out.move(x, y) }
             S.SCROLL -> scroll(x, y, now, false)
             else -> {}
@@ -216,7 +216,7 @@ class TouchMouse(private val out: Out, private val slop: Float, private val whee
         out.timer(0)
         when (s) {
             S.PRESSED -> if (!stopped) click(now)
-            S.HELD -> right()
+            S.HELD, S.BUTTON -> right()
             S.DRAG -> out.up(0, x, y)
             S.SCROLL -> {
                 move(x, y, now)
@@ -282,7 +282,6 @@ class TouchMouse(private val out: Out, private val slop: Float, private val whee
     /** Ha pasado el tiempo de mantener pulsado. */
     fun timer() {
         if (s == S.PRESSED) { s = S.HELD; out.move(x0, y0); out.hold() }
-        else if (s == S.PEN_WAIT) { s = S.PEN_HELD; out.hold() }
     }
 
     fun two(x: Float, y: Float, newSpan: Float) {
@@ -298,42 +297,15 @@ class TouchMouse(private val out: Out, private val slop: Float, private val whee
         out.timer(0)
         stopFling()
         if (s == S.DRAG) out.up(0, lx, ly)
-        if (s == S.PEN) out.up(penB, lx, ly)
         s = S.IDLE
     }
 
     // ---------- lápiz ----------
-    fun penHover(x: Float, y: Float) { if (s == S.IDLE) out.move(x, y) }
+    /** El lápiz cerca de la pantalla. Al levantarlo sigue cerca: no debe estorbar a la inercia. */
+    fun penHover(x: Float, y: Float) { if (s == S.IDLE && !flinging) out.move(x, y) }
 
-    fun penDown(x: Float, y: Float, button: Boolean) {
-        cancel()
-        x0 = x; y0 = y; lx = x; ly = y
-        out.move(x, y)
-        if (button) { s = S.PEN; penB = 1; out.down(1, x, y) } else { s = S.PEN_WAIT; out.timer(HOLD_MS) }
-    }
-
-    fun penMove(x: Float, y: Float) {
-        when (s) {
-            // el pulso tiembla: hasta que no se mueve un poco, cuenta como quieto
-            S.PEN_WAIT -> if (far(x, y, 0.5f)) { out.timer(0); s = S.PEN; penB = 0; out.down(0, x0, y0); lx = x; ly = y; out.move(x, y) }
-            // después de mantener ya no se arrastra nada: si se mueve, se queda sin clic derecho y ya está
-            S.PEN_HELD -> if (far(x, y, 1.6f)) { s = S.PEN_OFF; out.move(x, y) }
-            S.PEN_OFF -> out.move(x, y)
-            S.PEN -> if (penB == 0 || far(x, y, 0.5f)) { lx = x; ly = y; out.move(x, y) }
-            else -> {}
-        }
-    }
-
-    fun penUp(now: Long) {
-        out.timer(0)
-        when (s) {
-            S.PEN_WAIT -> click(now)
-            S.PEN_HELD -> right()
-            S.PEN -> out.up(penB, lx, ly)
-            else -> {}
-        }
-        s = S.IDLE
-    }
+    /** Tocar con el botón del lápiz pulsado. Sin él, el lápiz usa down(), como el dedo. */
+    fun penButton(x: Float, y: Float) { cancel(); x0 = x; y0 = y; lx = x; ly = y; s = S.BUTTON }
 
     private fun far(x: Float, y: Float, k: Float) = Math.hypot((x - x0).toDouble(), (y - y0).toDouble()) > slop * k
 }

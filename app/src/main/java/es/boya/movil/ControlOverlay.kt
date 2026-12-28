@@ -191,9 +191,9 @@ class ControlOverlay(private val act: Activity, private val root: FrameLayout, p
                 penAt = e.eventTime
                 // con el botón del lápiz pulsado, algunos Samsung mandan 211, 213 y 212 en vez de tocar, mover y levantar
                 when (e.actionMasked) {
-                    MotionEvent.ACTION_DOWN, 211 -> mouse.penDown(e.x, e.y, e.actionMasked == 211 || e.buttonState and MotionEvent.BUTTON_STYLUS_PRIMARY != 0)
-                    MotionEvent.ACTION_MOVE, 213 -> mouse.penMove(e.x, e.y)
-                    MotionEvent.ACTION_UP, 212 -> mouse.penUp(e.eventTime)
+                    MotionEvent.ACTION_DOWN, 211 -> if (e.actionMasked == 211 || e.buttonState and MotionEvent.BUTTON_STYLUS_PRIMARY != 0) mouse.penButton(e.x, e.y) else mouse.down(e.x, e.y, e.eventTime)
+                    MotionEvent.ACTION_MOVE, 213 -> mouse.move(e.x, e.y, e.eventTime)
+                    MotionEvent.ACTION_UP, 212 -> mouse.up(e.x, e.y, e.eventTime)
                     MotionEvent.ACTION_CANCEL -> mouse.cancel()
                 }
                 return true

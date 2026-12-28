@@ -181,7 +181,7 @@ class ScreenShareActivity : ComponentActivity() {
             else "Listo. Comparte la pantalla y pulsa «Controlar» en la ventana del PC. No podrá tocar los Ajustes, las instalaciones ni Boya Móvil. Si la app de tu banco se queja, marca lo de abajo."
         val dev = developer()
         hid?.text = "¿Los avisos salen sin texto? Lo hace Android para que no se vean códigos ni mensajes privados. " +
-            (if (dev) "Para quitarlo, busca ahí la opción de las protecciones al compartir pantalla y enciende «Desactivar». Vuelve a compartir para que se note."
+            (if (dev) "Para quitarlo, enciende ahí «Desactivar protecciones de uso compartido de pantalla» (en otros móviles puede llamarse parecido) y vuelve a compartir."
             else "Para quitarlo hacen falta las opciones de desarrollador: entra en «Información de software», toca 7 veces «Número de compilación» y vuelve aquí.") +
             " Mientras esté quitado, quien vea la pantalla en el PC podrá leer también los códigos que te lleguen."
         hidGo?.text = if (dev) "Abrir las opciones de desarrollador" else "Abrir «Acerca del teléfono»"

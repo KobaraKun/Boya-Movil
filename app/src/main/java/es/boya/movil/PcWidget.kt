@@ -4,6 +4,7 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
+import android.os.Bundle
 
 /**
  * Widgets de la pantalla de inicio. Hay cuatro (dos de música y dos de equipo) y todos los pinta [Widgets].
@@ -14,6 +15,9 @@ open class PcWidget : AppWidgetProvider() {
         Widgets.paint(ctx)                      // al instante, con lo último que se supo
         Widgets.sync(ctx, null, false, goAsync())
     }
+
+    /** Al cambiarlo de tamaño. */
+    override fun onAppWidgetOptionsChanged(ctx: Context, mgr: AppWidgetManager, id: Int, options: Bundle) = Widgets.paint(ctx)
 
     override fun onReceive(ctx: Context, intent: Intent) {
         super.onReceive(ctx, intent)

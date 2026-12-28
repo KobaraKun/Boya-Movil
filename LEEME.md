@@ -4,6 +4,8 @@ App de Android que manda los avisos del móvil a la isla de **Boya** (en tu PC),
 
 > Aviso honesto: este proyecto está escrito pero **no se ha podido compilar ni probar en un móvil** donde se creó. El protocolo y el cifrado sí están probados contra el receptor de Boya (con un cliente Java equivalente). Si la compilación de GitHub da algún error la primera vez, pásaselo a Claude tal cual.
 
+**Versión 1.21.2**: en el widget «Música · portada grande», los títulos largos ocupan hasta dos líneas.
+
 **Versión 1.21.1**: widgets ajustados al tamaño real: portadas más grandes (y más nítidas con Boya 0.41.1), textos algo mayores y menos huecos.
 
 **Versión 1.21.0**: **widgets nuevos**, dos de cada: «Equipo · anillos» y «Equipo · barras», «Música · portada grande» y «Música · botones grandes». La portada necesita Boya 0.41 en el PC. Con el PC apagado dicen cuándo se vio por última vez y tienen «Reintentar». Los datos se actualizan al tocarlos o cada media hora, más o menos.

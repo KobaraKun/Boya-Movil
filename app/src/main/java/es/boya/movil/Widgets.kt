@@ -172,7 +172,13 @@ object Widgets {
             else if (music) music(app, rv, st, layout == R.layout.widget_pc_b)
             else stats(rv, store, st, layout == R.layout.widget_stats_b)
             rv.setOnClickPendingIntent(if (music) R.id.w_root else R.id.s_root, tap(app, ACT_REFRESH, 4))
-            for (id in all) mgr.updateAppWidget(id, rv)
+            for (id in all) {
+                if (layout == R.layout.widget_pc) {     // título en dos líneas, solo si el widget es alto; si no, pisaría los botones
+                    val h = mgr.getAppWidgetOptions(id)?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0) ?: 0
+                    rv.setInt(R.id.w_title, "setMaxLines", if (h in 1 until 165) 1 else 2)
+                }
+                mgr.updateAppWidget(id, rv)
+            }
         }
     }
 

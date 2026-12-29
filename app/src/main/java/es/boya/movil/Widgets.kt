@@ -82,7 +82,7 @@ object Widgets {
     // ---------- portada ----------
     private fun artFile(ctx: Context) = File(ctx.cacheDir, "portada.jpg")
 
-    private fun decode(b: ByteArray): Bitmap? {
+    internal fun decode(b: ByteArray): Bitmap? {
         val o = BitmapFactory.Options()
         o.inJustDecodeBounds = true
         BitmapFactory.decodeByteArray(b, 0, b.size, o)

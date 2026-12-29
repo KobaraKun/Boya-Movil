@@ -315,3 +315,11 @@ class TouchMouse(private val out: Out, private val slop: Float, private val whee
 
     private fun far(x: Float, y: Float, k: Float) = Math.hypot((x - x0).toDouble(), (y - y0).toDouble()) > slop * k
 }
+
+/** Encaje del zoom: por debajo de un 12 % de ampliación se entiende que se quería volver al tamaño entero. */
+object Snap {
+    fun near(z: Float) = z > 1f && z < 1.12f
+
+    /** Siguiente zoom camino de 1 (unos 150 ms a 60 Hz). */
+    fun step(z: Float): Float { val n = 1f + (z - 1f) * 0.65f; return if (n < 1.002f) 1f else n }
+}

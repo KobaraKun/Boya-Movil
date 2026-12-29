@@ -1,6 +1,7 @@
 package es.boya.movil
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,6 +23,8 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -33,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,7 +54,7 @@ import androidx.compose.ui.unit.sp
 /** Piezas de «Ver el PC», «Enseñar mi móvil» y «Pantalla y control», con el aspecto de la portada. */
 
 @Composable
-internal fun BoyaPage(title: String, sub: String, onBack: () -> Unit, content: LazyListScope.() -> Unit) {
+internal fun BoyaPage(title: String, sub: String, onBack: () -> Unit, state: LazyListState = rememberLazyListState(), content: LazyListScope.() -> Unit) {
     MaterialTheme(colorScheme = if (isSystemInDarkTheme()) BoyaDark else BoyaLight) {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Compact {
@@ -58,6 +62,7 @@ internal fun BoyaPage(title: String, sub: String, onBack: () -> Unit, content: L
                 Box(Modifier.fillMaxSize()) {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
+                        state = state,
                         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = bars.calculateTopPadding() + 10.dp, bottom = bars.calculateBottomPadding() + 28.dp)
                     ) {
                         item(key = "p:head") {
@@ -201,5 +206,15 @@ internal fun PcPicture(label: String) {
             }
         }
         if (label.isNotEmpty()) Text(label, fontSize = 13.sp, color = cs.onSurfaceVariant, modifier = Modifier.padding(top = 10.dp))
+    }
+}
+
+/** Fila con icono que se despliega dentro de un grupo. */
+@Composable
+internal fun Fold(title: String, sub: String, @DrawableRes icon: Int, content: @Composable () -> Unit) {
+    var open by rememberSaveable(title) { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().animateContentSize()) {
+        Line2(title, sub, icon, MaterialTheme.colorScheme.primary, { open = !open }) { Arrow(open) }
+        if (open) Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) { content() }
     }
 }

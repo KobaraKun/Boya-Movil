@@ -40,6 +40,10 @@ class ControlOverlay(private val act: Activity, private val root: FrameLayout, p
     private var ty = 0f
     private var shift = 0f             // lo que sube la imagen para que el teclado no tape lo que se escribe
     private var lastY = 0f
+    private var dim = false            // barra casi transparente, para no tapar la imagen
+    private val dimRun: Runnable = Runnable { fade(true) }
+    private val settleRun: Runnable = object : Runnable { override fun run() { if (settling) { settling = settle(); if (settling) pad.postOnAnimation(this) } } }
+    private var settling = false
 
     private val pad = Pad(act)
     private val catcher = Catcher(act)
@@ -91,6 +95,7 @@ class ControlOverlay(private val act: Activity, private val root: FrameLayout, p
         paintMode()
         show(true)
         bar.visibility = View.VISIBLE
+        wake()
         keys.visibility = View.GONE
     }
 
@@ -98,6 +103,8 @@ class ControlOverlay(private val act: Activity, private val root: FrameLayout, p
         val l = link ?: return
         link = null
         mouse.cancel()
+        settling = false
+        main.removeCallbacks(dimRun)
         l.stop()
         hideKeyboard()
         clearMods()
@@ -129,6 +136,7 @@ class ControlOverlay(private val act: Activity, private val root: FrameLayout, p
         val free = root.height - ime - 44 * dp
         shift = if (open) maxOf(0f, lastY - free * 0.6f) else 0f
         bar.visibility = if (open) View.GONE else View.VISIBLE
+        if (!open) wake()
         apply()
     }
 
@@ -162,6 +170,19 @@ class ControlOverlay(private val act: Activity, private val root: FrameLayout, p
         zoom = z
         apply()
     }
+
+    /** Al soltar los dedos casi a tamaño real, la imagen acaba de encajar sola. Un paso; false cuando ya está. */
+    private fun settle(): Boolean {
+        val z = Snap.step(zoom)
+        val k = z / zoom
+        tx *= k
+        ty *= k
+        zoom = z
+        apply()
+        return z > 1f
+    }
+
+    private fun released() { if (!settling && Snap.near(zoom)) { settling = true; pad.postOnAnimation(settleRun) } }
 
     private fun apply() {
         tx = tx.coerceIn(surface.width * (1 - zoom), 0f)
@@ -209,13 +230,14 @@ class ControlOverlay(private val act: Activity, private val root: FrameLayout, p
                 MotionEvent.ACTION_DOWN -> { two = false; mouse.down(e.x, e.y, e.eventTime) }
                 MotionEvent.ACTION_POINTER_DOWN -> if (e.pointerCount == 2) { two = true; pinch(e) }
                 MotionEvent.ACTION_MOVE -> if (two) { if (e.pointerCount >= 2) pinch(e) } else mouse.move(e.x, e.y, e.eventTime)
-                MotionEvent.ACTION_UP -> mouse.up(e.x, e.y, e.eventTime)
-                MotionEvent.ACTION_CANCEL -> mouse.cancel()
+                MotionEvent.ACTION_UP -> { mouse.up(e.x, e.y, e.eventTime); if (two) released() }
+                MotionEvent.ACTION_CANCEL -> { mouse.cancel(); if (two) released() }
             }
             return true
         }
 
         private fun pinch(e: MotionEvent) {
+            settling = false
             val dx = e.getX(1) - e.getX(0)
             val dy = e.getY(1) - e.getY(0)
             mouse.two((e.getX(0) + e.getX(1)) / 2, (e.getY(0) + e.getY(1)) / 2, Math.hypot(dx.toDouble(), dy.toDouble()).toFloat())
@@ -227,7 +249,7 @@ class ControlOverlay(private val act: Activity, private val root: FrameLayout, p
                 MotionEvent.ACTION_DOWN -> { two = false; panX = e.x; panY = e.y }
                 MotionEvent.ACTION_POINTER_DOWN -> if (e.pointerCount == 2) { two = true; pinch(e) }
                 MotionEvent.ACTION_MOVE -> if (two) { if (e.pointerCount >= 2) pinch(e) } else { zoomBy(1f, e.x, e.y, e.x - panX, e.y - panY); panX = e.x; panY = e.y }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> mouse.cancel()
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { mouse.cancel(); if (two) released() }
             }
             return true
         }
@@ -312,19 +334,33 @@ class ControlOverlay(private val act: Activity, private val root: FrameLayout, p
 
     private fun paintMode() { modeBtn.background = circle(Color.parseColor(if (active) "#7C5CFF" else "#2A2A36")) }
 
+    /** La barra se enseña entera y, si no se toca en unos segundos, se queda casi transparente. El botón rojo no cambia nunca. */
+    private fun wake() {
+        fade(false)
+        main.removeCallbacks(dimRun)
+        main.postDelayed(dimRun, 4000)
+    }
+
+    private fun fade(v: Boolean) {
+        dim = v
+        bar.background?.alpha = if (v) 32 else 255
+        for (i in 0 until bar.childCount - 1) bar.getChildAt(i).alpha = if (v) 0.3f else 1f
+    }
+
     private fun buildBar() {
         bar.orientation = LinearLayout.VERTICAL
         bar.background = round(Color.parseColor("#ED121218"), 26f)
         val p = (6 * dp).toInt()
         bar.setPadding(p, p, p, p)
-        fun add(icon: Int, name: String, color: String, f: () -> Unit): ImageView {
+        fun add(icon: Int, name: String, color: String, always: Boolean = false, f: () -> Unit): ImageView {
             val v = ImageView(act)
             v.setImageResource(icon)
             v.contentDescription = name
             v.background = circle(Color.parseColor(color))
             val i = (10 * dp).toInt()
             v.setPadding(i, i, i, i)
-            v.setOnClickListener { f() }
+            // casi transparente: el primer toque solo la enseña, para no pegar ni deshacer sin querer
+            v.setOnClickListener { if (dim && !always) wake() else { wake(); f() } }
             val lp = LinearLayout.LayoutParams((40 * dp).toInt(), (40 * dp).toInt())
             lp.setMargins(0, (3 * dp).toInt(), 0, (3 * dp).toInt())
             bar.addView(v, lp)
@@ -335,13 +371,13 @@ class ControlOverlay(private val act: Activity, private val root: FrameLayout, p
         add(R.drawable.ic_ctl_copy, "Copiar", "#2A2A36") { link?.combo(listOf(ControlLink.CTRL), 'C'.code) }
         add(R.drawable.ic_ctl_paste, "Pegar", "#2A2A36") { link?.combo(listOf(ControlLink.CTRL), 'V'.code) }
         add(R.drawable.ic_ctl_undo, "Deshacer", "#2A2A36") { link?.combo(listOf(ControlLink.CTRL), 'Z'.code) }
-        add(R.drawable.ic_ctl_close, "Dejar de controlar", "#D92F42") { stop() }
+        add(R.drawable.ic_ctl_close, "Dejar de controlar", "#D92F42", true) { stop() }
         val lp = FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT)
         lp.gravity = Gravity.END or Gravity.CENTER_VERTICAL
         lp.setMargins(0, 0, (12 * dp).toInt(), 0)
         root.addView(bar, lp)
         // tocar el punto rojo esconde o enseña la barra
-        dot.setOnClickListener { bar.visibility = if (bar.visibility == View.VISIBLE) View.GONE else View.VISIBLE }
+        dot.setOnClickListener { bar.visibility = if (bar.visibility == View.VISIBLE) View.GONE else View.VISIBLE; wake() }
     }
 
     private fun buildKeys() {

@@ -4,6 +4,8 @@ App de Android que manda los avisos del móvil a la isla de **Boya** (en tu PC),
 
 > Aviso honesto: este proyecto está escrito pero **no se ha podido compilar ni probar en un móvil** donde se creó. El protocolo y el cifrado sí están probados contra el receptor de Boya (con un cliente Java equivalente). Si la compilación de GitHub da algún error la primera vez, pásaselo a Claude tal cual.
 
+**Versión 1.25.0** (con Boya 0.44.2 en el PC salen también los GHz): **Equipo en vivo**, **Ajustes del PC** (antes «Control remoto») y **Qué apps se envían** estrenan el aspecto de la portada. En Ajustes del PC se ve la portada de lo que suena, cada grupo dice cómo está sin abrirlo y el volumen se silencia tocando su icono. Las apps tienen pantalla propia, con su icono real y un filtro. En «Ver el PC»: botón **Cancelar** mientras esperas, el zoom encaja solo al volver casi al tamaño entero, y los botones se quedan casi transparentes a los 4 segundos (el primer toque los enseña; el rojo no cambia).
+
 **Versión 1.24.1**: el botón para usar otro PC ya no sale cortado, la lista de apps se ordena bien con tildes, y en «Equipo en vivo» el procesador sale casi al momento.
 
 **Versión 1.24.0**: pantalla nueva **«Pantalla y control»** con los ajustes a medida: velocidad al desplazar, inercia y pulsación larga al controlar el PC; cuándo se corta y cuánto dura la pausa cuando el PC controla el móvil; y lado, tamaño y segundos del aviso lateral. «Ver el PC» y «Enseñar mi móvil» estrenan el aspecto de la portada, con 30, 60 y 120 FPS de un toque o a medida. «Ver el PC» se prepara en vertical y gira solo al empezar.
@@ -90,7 +92,7 @@ Cada versión nueva debe subir `versionCode` (y `versionName`) en `app/build.gra
 - Limitación: las órdenes del PC llegan con una conexión que la app mantiene abierta. Si el móvil está en reposo profundo o Android duerme la app, pueden tardar o no llegar (por eso conviene «Sin restricciones» de batería).
 
 ## Qué se envía y qué no
-- Se envía: título y texto de cada aviso, nombre de la app. Filtro por apps en la sección «Qué apps se envían».
+- Se envía: título y texto de cada aviso, nombre de la app. Filtro por apps en la pantalla «Qué apps se envían».
 - No se envía: avisos marcados como privados, de música/progreso/servicios, avisos fijos (se pueden activar), resúmenes de grupo ni avisos repetidos idénticos.
 - Si el PC no responde, se reintenta durante 4 minutos y luego se descarta.
 

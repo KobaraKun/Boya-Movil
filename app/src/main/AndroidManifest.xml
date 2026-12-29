@@ -81,6 +81,7 @@
 
         <!-- Equipo del PC en directo -->
         <activity android:name=".LiveActivity" android:exported="false" />
+        <activity android:name=".AppsActivity" android:exported="false" />
 
         <!-- Ver la pantalla del PC -->
         <activity android:name=".ScreenViewActivity" android:exported="false" android:windowSoftInputMode="adjustResize" android:screenOrientation="userPortrait" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" />

@@ -1,44 +1,40 @@
 package es.boya.movil
 
 import android.content.Context
-import android.widget.Toast
-import androidx.activity.result.contract.ActivityResultContracts
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,13 +43,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** Control remoto: los ajustes de Boya en el PC, con la misma pinta que esta app. La pantalla se monta con lo que manda el PC. */
+/** «Ajustes del PC»: lo que suena, volumen, brillo y los ajustes de Boya. La pantalla se monta con lo que manda el PC. */
 class RemoteActivity : ComponentActivity() {
     private lateinit var store: Store
 
@@ -78,11 +77,7 @@ class RemoteActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         store = Store(this)
         enableEdgeToEdge()
-        setContent {
-            MaterialTheme(colorScheme = if (isSystemInDarkTheme()) BoyaDark else BoyaLight) {
-                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { RemoteScreen(store.linked, { saveBackup.launch("boya-ajustes.json") }, { loadBackup.launch(arrayOf("application/json", "text/plain", "*/*")) }) }
-            }
-        }
+        setContent { RemoteScreen(store.linked, store.pcName, { finish() }, { saveBackup.launch("boya-ajustes.json") }, { loadBackup.launch(arrayOf("application/json", "text/plain", "*/*")) }) }
     }
 
     private val handler = Handler(Looper.getMainLooper())
@@ -108,61 +103,60 @@ class RemoteActivity : ComponentActivity() {
     }
 }
 
+@DrawableRes
+private fun groupIcon(id: String): Int = when (id) {
+    "look" -> R.drawable.ic_p_look
+    "pos" -> R.drawable.ic_p_pos
+    "tabs" -> R.drawable.ic_p_tabs
+    "compact" -> R.drawable.ic_p_compact
+    "alerts" -> R.drawable.ic_h_bell
+    "dock" -> R.drawable.ic_p_dock
+    "apps" -> R.drawable.ic_p_vol
+    "pcalerts" -> R.drawable.ic_h_show
+    "clip" -> R.drawable.ic_p_clip
+    "phone" -> R.drawable.ic_p_words
+    "sys" -> R.drawable.ic_p_globe
+    else -> R.drawable.ic_h_tune
+}
+
 @Composable
-private fun RemoteScreen(linked: Boolean, onSave: () -> Unit, onLoad: () -> Unit) {
-    val bars = WindowInsets.systemBars.asPaddingValues()
+private fun RemoteScreen(linked: Boolean, pc: String, onBack: () -> Unit, onSave: () -> Unit, onLoad: () -> Unit) {
     val ctx = LocalContext.current
-    Box(Modifier.fillMaxSize()) {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = bars.calculateTopPadding() + 12.dp, bottom = bars.calculateBottomPadding() + 32.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        item {
-            Box(
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp))
-                    .background(Brush.linearGradient(listOf(Color(0xFF000000), Color(0xFF1C1238))))
-                    .padding(horizontal = 20.dp, vertical = 18.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(14.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFF9B7BFF), Color(0xFF22D3EE)))))
-                    Spacer(Modifier.width(14.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("Control remoto", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                        Text("Los ajustes de Boya, desde el móvil", color = Color(0xB3FFFFFF), fontSize = 13.sp)
-                    }
-                }
-            }
-        }
+    BoyaPage("Ajustes del PC", pc.ifEmpty { "PC" } + " · Boya", onBack) {
         if (!linked) {
-            item { Banner("Primero vincula Boya Móvil con tu PC.", Tone.WARN) }
-            return@LazyColumn
+            item(key = "r:link") { Banner("Primero vincula Boya Móvil con tu PC.", Tone.WARN) }
+            return@BoyaPage
         }
-        if (Remote.disabled) item { Banner("En el PC está desactivado «Dejar que el móvil cambie estos ajustes» (Boya → Ajustes → Boya Móvil).", Tone.WARN) }
-        if (Remote.error.isNotEmpty()) item { Banner(Remote.error, Tone.BAD) }
-        if (Remote.loading && Remote.groups.isEmpty()) item { Note("Cargando los ajustes del PC…") }
-        if (!Remote.disabled && Remote.groups.isEmpty() && !Remote.loading && Remote.error.isEmpty()) item { Note("No hay ajustes que mostrar.") }
-        item { Soft("Recargar desde el PC", enabled = !Remote.loading) { Remote.load(ctx) } }
-        item(key = "act") { Section("Controlar el PC", startOpen = true) { ActControls(ctx) } }
-        if (!Remote.disabled && Remote.groups.isNotEmpty()) item(key = "backup") {
-            Section("Copia de seguridad de los ajustes", startOpen = false) {
-                Note("Guarda en un archivo los ajustes de Boya que se pueden cambiar desde el móvil, o restáuralos. No incluye claves, atajos ni rutas.")
-                Soft("Guardar copia…") { onSave() }
-                Soft("Restaurar copia…") { onLoad() }
+        val trouble = Remote.error.ifEmpty { if (Remote.actState == null) Remote.actError else "" }
+        if (trouble.isNotEmpty()) item(key = "r:err") {
+            Column(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Banner(trouble, Tone.BAD)
+                Soft(if (Remote.loading) "Buscando el PC…" else "Reintentar", enabled = !Remote.loading) { Remote.load(ctx); Remote.refreshAct(ctx) }
             }
         }
-        if (!Remote.disabled) {
-            for (g in Remote.groups) {
-                item(key = "g-" + g.id) {
-                    Section("Boya · " + g.title, startOpen = false) {
-                        for (ritem in g.items) Control(ctx, ritem)
+        val s = Remote.actState
+        if (Remote.actDisabled) item(key = "r:noact") { Banner("En el PC está desactivado «Dejar que el móvil controle el PC» (Boya → Ajustes → Boya Móvil).", Tone.WARN) }
+        else if (s != null) {
+            item(key = "r:now") { Group("Ahora mismo") { NowCard(ctx, s) } }
+            if (Remote.actTabs.isNotEmpty() || Remote.actApps.isNotEmpty() || Remote.actPower) item(key = "r:do") { Group("Acciones") { Actions(ctx) } }
+        }
+        if (Remote.disabled) item(key = "r:nocfg") { Box(Modifier.padding(top = 10.dp)) { Banner("En el PC está desactivado «Dejar que el móvil cambie estos ajustes» (Boya → Ajustes → Boya Móvil).", Tone.WARN) } }
+        else if (Remote.groups.isNotEmpty()) {
+            item(key = "r:cfg") {
+                Group("Ajustes de Boya") {
+                    for (g in Remote.groups) {
+                        Fold(g.title, RemoteText.of(g, Remote.values), groupIcon(g.id)) { for (i in g.items) Control(ctx, i) }
+                        Rule()
+                    }
+                    Fold("Copia de seguridad", "Guardar o restaurar", R.drawable.ic_p_save) {
+                        Note("Guarda en un archivo los ajustes de Boya que se pueden cambiar desde el móvil, o los restaura. No incluye claves, atajos ni rutas.")
+                        Soft("Guardar copia…") { onSave() }
+                        Soft("Restaurar copia…") { onLoad() }
                     }
                 }
             }
-            item { Note("Los atajos, los repositorios de actualización, las rutas de apps y la clave del enlace solo se cambian en el PC.") }
-        }
-    }
-    StatusScrim()
+            item(key = "r:note") { Box(Modifier.padding(start = 6.dp, end = 6.dp, top = 6.dp)) { Note("Los atajos, los repositorios de actualización, las rutas de apps y la clave del enlace solo se cambian en el PC.") } }
+        } else if (Remote.loading) item(key = "r:load") { Note("Cargando los ajustes del PC…") }
     }
 }
 
@@ -181,21 +175,25 @@ private fun Control(ctx: Context, item: RItem) {
 private fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     Text(
-        text, fontSize = 13.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-        color = if (selected) cs.onPrimaryContainer else cs.onSurfaceVariant,
-        modifier = Modifier.clip(RoundedCornerShape(14.dp))
-            .background(if (selected) cs.primaryContainer else cs.surfaceVariant)
-            .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 9.dp)
+        text, fontSize = 13.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+        color = if (selected) cs.onPrimary else cs.onSurfaceVariant,
+        modifier = Modifier.clip(RoundedCornerShape(12.dp))
+            .background(if (selected) cs.primary else cs.surfaceVariant)
+            .clickable(onClick = onClick).padding(horizontal = 13.dp, vertical = 9.dp)
     )
 }
+
+@Composable
+private fun Label(text: String) { Text(text, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SegControl(ctx: Context, item: RItem) {
     val cur = Remote.values[item.key]
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(item.label, fontSize = 15.sp)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Label(item.label)
+        if (RemoteText.fitsBar(item.options)) Seg(item.options.map { it.first }, item.options.indexOfFirst { it.second == cur }) { Remote.set(ctx, item.key, item.options[it].second) }
+        else FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             for (o in item.options) Chip(o.first, cur == o.second) { Remote.set(ctx, item.key, o.second) }
         }
     }
@@ -213,8 +211,8 @@ private fun NumControl(ctx: Context, item: RItem) {
     val steps = (((item.max - item.min) / item.step).toInt() - 1).coerceIn(0, 1000)
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(item.label, fontSize = 15.sp, modifier = Modifier.weight(1f))
-            Text(fmt(shown / item.factor) + item.unit, fontSize = 13.sp, color = cs.onSurfaceVariant)
+            Text(item.label, fontSize = 13.sp, color = cs.onSurfaceVariant, modifier = Modifier.weight(1f))
+            Text(fmt(shown / item.factor) + item.unit, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = cs.primary)
         }
         Slider(
             value = shown.toFloat().coerceIn(item.min.toFloat(), item.max.toFloat()),
@@ -235,7 +233,7 @@ private fun MultiControl(ctx: Context, item: RItem) {
     @Suppress("UNCHECKED_CAST")
     val cur = (Remote.values[item.key] as? List<String>) ?: emptyList()
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(item.label, fontSize = 15.sp)
+        Label(item.label)
         for (o in item.options) {
             val id = o.second.toString()
             val inList = id in cur
@@ -256,7 +254,7 @@ private fun ListControl(ctx: Context, item: RItem) {
     val cur = (Remote.values[item.key] as? List<String>) ?: emptyList()
     var text by remember(item.key) { mutableStateOf("") }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(item.label, fontSize = 15.sp)
+        Label(item.label)
         if (cur.isNotEmpty()) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (w in cur) Chip("$w  ✕", false) { Remote.set(ctx, item.key, cur - w) }
@@ -273,67 +271,97 @@ private fun ListControl(ctx: Context, item: RItem) {
     }
 }
 
+@Composable
+private fun MediaKey(@DrawableRes icon: Int, name: String, main: Boolean, onClick: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Box(
+        Modifier.width(if (main) 84.dp else 52.dp).height(44.dp).clip(RoundedCornerShape(15.dp)).background(if (main) cs.primary else cs.surfaceVariant).clickable(onClickLabel = name, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) { Icon(painterResource(icon), contentDescription = name, tint = if (main) cs.onPrimary else cs.onSurface, modifier = Modifier.size(24.dp)) }
+}
+
+/** Icono, nombre, valor y barra. */
+@Composable
+private fun Level(name: String, value: String, @DrawableRes icon: Int, iconName: String?, onIcon: (() -> Unit)?, content: @Composable () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        val m = Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(cs.surfaceVariant)
+        Box(if (onIcon != null) m.clickable(onClickLabel = iconName, onClick = onIcon) else m, contentAlignment = Alignment.Center) {
+            Icon(painterResource(icon), contentDescription = iconName, tint = cs.primary, modifier = Modifier.size(21.dp))
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Row(Modifier.fillMaxWidth()) {
+                Text(name, fontSize = 13.5.sp, modifier = Modifier.weight(1f))
+                Text(value, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = cs.primary)
+            }
+            content()
+        }
+    }
+}
+
+@Composable
+private fun NowCard(ctx: Context, s: AState) {
+    val cs = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            val art = if (s.has) Remote.actArt else null
+            Box(Modifier.size(48.dp).clip(RoundedCornerShape(13.dp)).background(Brush.linearGradient(listOf(cs.primaryContainer, cs.surfaceVariant))), contentAlignment = Alignment.Center) {
+                if (art != null) Image(art.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            }
+            Spacer(Modifier.width(13.dp))
+            Column(Modifier.weight(1f)) {
+                Text(if (s.has) s.title.ifEmpty { "Sin título" } else "Nada sonando", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val sub = if (s.has) s.artist else "Dale a reproducir para seguir"
+                if (sub.isNotEmpty()) Text(sub, fontSize = 12.5.sp, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+            MediaKey(R.drawable.ic_w_prev, "Anterior", false) { Remote.act(ctx, "prev") }
+            Spacer(Modifier.width(10.dp))
+            MediaKey(if (s.playing) R.drawable.ic_w_pause else R.drawable.ic_w_play, if (s.playing) "Pausa" else "Reproducir", true) { Remote.act(ctx, "playpause") }
+            Spacer(Modifier.width(10.dp))
+            MediaKey(R.drawable.ic_w_next, "Siguiente", false) { Remote.act(ctx, "next") }
+        }
+        if (s.vol >= 0) {
+            var drag by remember { mutableStateOf<Float?>(null) }
+            val shown = (drag ?: s.vol.toFloat()).coerceIn(0f, 1f)
+            Level("Volumen", if (s.mute) "Silenciado" else Math.round(shown * 100).toString() + " %", if (s.mute) R.drawable.ic_p_mute else R.drawable.ic_p_vol, if (s.mute) "Quitar el silencio" else "Silenciar", { Remote.act(ctx, "mute", !s.mute) }) {
+                Slider(value = shown, onValueChange = { drag = it; Remote.act(ctx, "vol", Math.round(it * 100) / 100.0) }, onValueChangeFinished = { drag = null })
+            }
+        }
+        if (s.bright >= 0) {
+            var drag by remember { mutableStateOf<Float?>(null) }
+            val shown = (drag ?: s.bright.toFloat()).coerceIn(0f, 100f)
+            Level("Brillo", Math.round(shown).toString() + " %", R.drawable.ic_p_sun, null, null) {
+                Slider(value = shown, valueRange = 0f..100f, onValueChange = { drag = it; Remote.act(ctx, "bright", Math.round(it).toDouble()) }, onValueChangeFinished = { drag = null })
+            }
+        }
+        Soft("Abrir o cerrar la isla") { Remote.act(ctx, "island") }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ActControls(ctx: Context) {
-    val s = Remote.actState
-    if (Remote.actDisabled) {
-        Banner("En el PC está desactivado «Dejar que el móvil controle el PC» (Boya → Ajustes → Boya Móvil).", Tone.WARN)
-        return
-    }
-    if (s == null) {
-        Note(if (Remote.actError.isNotEmpty()) Remote.actError else "Cargando el estado del PC…")
-        return
-    }
-    val cs = MaterialTheme.colorScheme
-    val now = if (s.has) s.title + (if (s.artist.isNotEmpty()) " · " + s.artist else "") else "Nada sonando"
-    Text(now, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Chip("⏮", false) { Remote.act(ctx, "prev") }
-        Chip(if (s.playing) "⏸  Pausa" else "▶  Reproducir", true) { Remote.act(ctx, "playpause") }
-        Chip("⏭", false) { Remote.act(ctx, "next") }
-    }
-    if (s.vol >= 0) {
-        var dragV by remember { mutableStateOf<Float?>(null) }
-        val shown = (dragV ?: s.vol.toFloat()).coerceIn(0f, 1f)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Volumen", fontSize = 15.sp, modifier = Modifier.weight(1f))
-            Text((shown * 100).toInt().toString() + " %", fontSize = 13.sp, color = cs.onSurfaceVariant)
-        }
-        Slider(
-            value = shown,
-            onValueChange = { dragV = it; Remote.act(ctx, "vol", Math.round(it * 100) / 100.0) },
-            onValueChangeFinished = { dragV = null }
-        )
-        SwitchRow("Silenciar", s.mute) { Remote.act(ctx, "mute", it) }
-    }
-    if (s.bright >= 0) {
-        var dragB by remember { mutableStateOf<Float?>(null) }
-        val shown = (dragB ?: s.bright.toFloat()).coerceIn(0f, 100f)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Brillo", fontSize = 15.sp, modifier = Modifier.weight(1f))
-            Text(shown.toInt().toString() + " %", fontSize = 13.sp, color = cs.onSurfaceVariant)
-        }
-        Slider(
-            value = shown, valueRange = 0f..100f,
-            onValueChange = { dragB = it; Remote.act(ctx, "bright", Math.round(it).toDouble()) },
-            onValueChangeFinished = { dragB = null }
-        )
-    }
-    Soft("Abrir / cerrar la isla") { Remote.act(ctx, "island") }
-    if (Remote.actTabs.isNotEmpty()) {
-        Text("Abrir una pestaña de la isla", fontSize = 15.sp)
+private fun Actions(ctx: Context) {
+    val tabs = Remote.actTabs
+    val apps = Remote.actApps
+    if (tabs.isNotEmpty()) Fold("Abrir una pestaña", "En la isla del PC", R.drawable.ic_p_tabs) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (t in Remote.actTabs) Chip(t.first, false) { Remote.act(ctx, "tab", t.second) }
+            for (t in tabs) Chip(t.first, false) { Remote.act(ctx, "tab", t.second) }
         }
     }
-    if (Remote.actPower) PowerControls(ctx)
-    if (Remote.actApps.isNotEmpty()) {
-        Text("Abrir una app en el PC", fontSize = 15.sp)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (a in Remote.actApps) Chip(a.first, false) { Remote.act(ctx, "launch", a.second) }
+    if (apps.isNotEmpty()) {
+        if (tabs.isNotEmpty()) Rule()
+        Fold("Abrir una app", if (apps.size == 1) "1 fijada en el lanzador" else "${apps.size} fijadas en el lanzador", R.drawable.ic_h_apps) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (a in apps) Chip(a.first, false) { Remote.act(ctx, "launch", a.second) }
+            }
         }
-        Note("Solo salen las apps que tienes fijadas en el lanzador de Boya.")
+    }
+    if (Remote.actPower) {
+        if (tabs.isNotEmpty() || apps.isNotEmpty()) Rule()
+        Fold("Energía del PC", if (Remote.actShutAt > System.currentTimeMillis()) "Apagado programado" else "Bloquear, suspender o apagar", R.drawable.ic_p_power) { PowerControls(ctx) }
     }
 }
 
@@ -341,7 +369,6 @@ private fun ActControls(ctx: Context) {
 @Composable
 private fun PowerControls(ctx: Context) {
     var confirm by remember { mutableStateOf("") }
-    Text("Energía del PC", fontSize = 15.sp)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Chip("Bloquear", false) { Remote.act(ctx, "lock") }
         Chip("Suspender", false) { confirm = "sleep" }

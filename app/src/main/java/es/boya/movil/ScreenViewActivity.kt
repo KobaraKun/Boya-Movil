@@ -28,8 +28,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -59,6 +61,7 @@ class ScreenViewActivity : ComponentActivity(), SurfaceHolder.Callback {
     private var asked by mutableStateOf(false)
     private var wantCtl by mutableStateOf(false)
     private var busy by mutableStateOf(false)
+    private var leaving by mutableStateOf(false)      // «Cancelar» pulsado: se está avisando al PC
     private val unlock = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> if (r.resultCode == RESULT_OK) begin(true) else status = "Sin confirmar que eres tú no se puede controlar." }
 
     @Volatile private var running = false
@@ -111,7 +114,10 @@ class ScreenViewActivity : ComponentActivity(), SurfaceHolder.Callback {
 
     @Composable
     private fun Panel() {
-        BoyaPage("Ver el PC", "El PC te pedirá permiso cada vez", { finish() }) {
+        val list = rememberLazyListState()
+        // el aviso sale debajo de todo: que se vea sin tener que bajar a buscarlo
+        LaunchedEffect(status) { if (status.isNotEmpty()) list.animateScrollToItem(4) }
+        BoyaPage("Ver el PC", "El PC te pedirá permiso cada vez", { finish() }, list) {
             item(key = "v:pic") { PcPicture(screens.firstOrNull { it.first == mon }?.second ?: "") }
             item(key = "v:img") {
                 Group("Imagen") {
@@ -130,7 +136,8 @@ class ScreenViewActivity : ComponentActivity(), SurfaceHolder.Callback {
             item(key = "v:go") {
                 Column(Modifier.fillMaxWidth().padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (status.isNotEmpty()) Banner(status, if (busy) Tone.INFO else Tone.WARN)
-                    Primary("Ver el PC", !busy) { if (canCtl && wantCtl) confirmUser() else begin(false) }
+                    if (busy) Soft(if (leaving) "Cancelando…" else "Cancelar", !leaving) { cancelAsk() }
+                    else Primary("Ver el PC") { if (canCtl && wantCtl) confirmUser() else begin(false) }
                 }
             }
         }
@@ -146,7 +153,7 @@ class ScreenViewActivity : ComponentActivity(), SurfaceHolder.Callback {
         if (on) ic.hide(WindowInsetsCompat.Type.systemBars()) else ic.show(WindowInsetsCompat.Type.systemBars())
     }
 
-    private fun say(t: String) { runOnUiThread { status = t } }
+    private fun say(t: String) { runOnUiThread { if (running) status = t } }
 
     /** Pregunta al PC qué pantallas tiene. */
     private fun loadScreens() {
@@ -177,7 +184,7 @@ class ScreenViewActivity : ComponentActivity(), SurfaceHolder.Callback {
     // al girar para empezar a ver, Android puede rehacer la superficie: solo se corta si ya se estaba viendo
     override fun surfaceDestroyed(h: SurfaceHolder) { holder = null; if (running && playing) stopAll() }
 
-    override fun onStop() { super.onStop(); stopAll(); busy = false; wide(false); panel.visibility = View.VISIBLE; closeBtn.visibility = View.GONE }
+    override fun onStop() { super.onStop(); stopAll(); busy = false; leaving = false; wide(false); panel.visibility = View.VISIBLE; closeBtn.visibility = View.GONE }
     override fun onDestroy() { stopAll(); super.onDestroy() }
 
     private fun stopAll() {
@@ -208,11 +215,21 @@ class ScreenViewActivity : ComponentActivity(), SurfaceHolder.Callback {
         }
     }
 
+    /** Deja de esperar al PC. El hilo de la sesión sale solo y avisa al PC, que cierra su pregunta. */
+    private fun cancelAsk() {
+        if (!busy || playing) return
+        leaving = true
+        status = ""
+        stopAll()
+        if (worker?.isAlive != true) { leaving = false; busy = false }
+    }
+
     private fun begin(ctl: Boolean) {
         if (running) return
         if (worker?.isAlive == true) { status = "Cerrando la sesión anterior… prueba en unos segundos."; return }
         running = true
         playing = false
+        leaving = false
         busy = true
         status = "Pidiendo la pantalla al PC…"
         val app = applicationContext
@@ -243,6 +260,7 @@ class ScreenViewActivity : ComponentActivity(), SurfaceHolder.Callback {
             var cfg: JSONObject? = null
             while (running) {
                 val r = Remote.request(app, JSONObject().put("type", "scr-start").put("sid", sid).put("mon", mon).put("q", quality).put("fps", fps).put("ctl", ctl).put("name", Device.name(this)))
+                if (!running) { started = true; break }   // cancelado mientras se preguntaba
                 val j = r?.json
                 if (r == null || r.code != 200 || j == null) { fail("No se puede hablar con el PC."); return }
                 started = true
@@ -253,7 +271,8 @@ class ScreenViewActivity : ComponentActivity(), SurfaceHolder.Callback {
                 }
                 if (System.currentTimeMillis() - t0 > 50000) { fail("Nadie respondió en el PC."); return }
                 say("Esperando a que aceptes en el PC…")
-                Thread.sleep(700)
+                var n = 0
+                while (running && n < 7) { Thread.sleep(100); n++ }
             }
             if (!running || cfg == null) return
             val w = cfg.optInt("w", 1280)
@@ -335,6 +354,7 @@ class ScreenViewActivity : ComponentActivity(), SurfaceHolder.Callback {
             try { codec?.stop() } catch (e: Exception) { }
             try { codec?.release() } catch (e: Exception) { }
             if (started) try { Remote.request(app, JSONObject().put("type", "scr-stop").put("sid", sid)) } catch (e: Exception) { }
+            runOnUiThread { if (leaving) { leaving = false; busy = false } }
         }
     }
 

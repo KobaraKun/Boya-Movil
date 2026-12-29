@@ -12,13 +12,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -32,16 +28,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -51,13 +43,11 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -72,8 +62,6 @@ import java.text.DateFormat
 import java.util.Date
 
 class MainActivity : ComponentActivity() {
-
-    private class AppItem(val pkg: String, val label: String)
 
     private lateinit var store: Store
     private val main = Handler(Looper.getMainLooper())
@@ -91,9 +79,6 @@ class MainActivity : ComponentActivity() {
     private var checking by mutableStateOf(false)
     private var paste by mutableStateOf("")
 
-    private var apps by mutableStateOf<List<AppItem>>(emptyList())
-    private var filter by mutableStateOf("")
-
     private var repo by mutableStateOf("")
     private var updMsg by mutableStateOf("")
     private var updBusy by mutableStateOf(false)
@@ -110,7 +95,6 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         store = Store(this)
         repo = store.repo
-        loadApps()
         handleIntent(intent)
         enableEdgeToEdge()
         setContent {
@@ -160,19 +144,6 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun go(c: Class<*>) = startActivity(Intent(this, c))
-
-    private fun loadApps() {
-        Thread {
-            val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-            val order = java.text.Collator.getInstance()   // «Cámara» va con la C, no detrás de «Crunchyroll»
-            val list = packageManager.queryIntentActivities(i, 0)
-                .map { AppItem(it.activityInfo.packageName, it.loadLabel(packageManager).toString()) }
-                .filter { it.pkg != packageName }
-                .distinctBy { it.pkg }
-                .sortedWith { a, b -> order.compare(a.label, b.label) }
-            main.post { apps = list }
-        }.start()
-    }
 
     /** Un QR escaneado con la cámara abre la app con boya://link…: no vincula solo, pide confirmar. */
     private fun handleIntent(i: Intent) {
@@ -272,8 +243,6 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun Screen() {
-        val shown = apps.filter { filter.isBlank() || it.label.contains(filter.trim(), ignoreCase = true) }
-        var appsOpen by rememberSaveable { mutableStateOf(false) }
         val bars = WindowInsets.systemBars.asPaddingValues()
         Box(Modifier.fillMaxSize()) {
         LazyColumn(
@@ -311,7 +280,7 @@ class MainActivity : ComponentActivity() {
                     )
                     Soft("Vincular", enabled = paste.isNotBlank()) { handleCode(paste) }
                     if (pcList.isNotEmpty()) {
-                        Note(if (pcList.size > 1) "PC vinculados. El «activo» es el que usan el control remoto y los widgets; los avisos van a todos los que tengan el envío activado." else "Puedes vincular más PC: vuelve a escanear el QR de otro Boya.")
+                        Note(if (pcList.size > 1) "PC vinculados. El «activo» es el que usan «Ver el PC», sus ajustes y los widgets; los avisos van a todos los que tengan el envío activado." else "Puedes vincular más PC: vuelve a escanear el QR de otro Boya.")
                         for (pc in pcList) {
                             Text(pc.name + if (pc.active) " · activo" else "", fontWeight = FontWeight.SemiBold)
                             SwitchRow("Enviar avisos a " + pc.name, pc.notify) { store.setNotify(pc.id, it); refresh() }
@@ -361,27 +330,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
             if (linked) item(key = "s:scr") { NavRow("Pantalla y control", "Velocidad, seguridad y aviso lateral", R.drawable.ic_s_mouse, MaterialTheme.colorScheme.primary) { go(ScreenTuneActivity::class.java) } }
-            item(key = "s:apps") {
-                SetRow("Qué apps se envían", if (blocked.isEmpty()) "Todas" else "${blocked.size} bloqueadas", R.drawable.ic_h_apps, MaterialTheme.colorScheme.primary, startOpen = appsOpen, onToggle = { appsOpen = it }) {
-                    Note("Activa solo las apps cuyos avisos quieres ver en la isla.")
-                    OutlinedTextField(
-                        value = filter, onValueChange = { filter = it }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
-                        label = { Text("Buscar app") }, singleLine = true
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { blocked = emptySet(); store.blocked = blocked }, shape = RoundedCornerShape(14.dp)) { Text("Todas") }
-                        OutlinedButton(onClick = { blocked = apps.map { it.pkg }.toSet(); store.blocked = blocked }, shape = RoundedCornerShape(14.dp)) { Text("Ninguna") }
-                    }
-                }
-            }
-            if (appsOpen) {
-                items(shown, key = { it.pkg }) { a ->
-                    AppRow(a.label, a.pkg !in blocked) { on ->
-                        blocked = if (on) blocked - a.pkg else blocked + a.pkg
-                        store.blocked = blocked
-                    }
-                }
-            }
+            item(key = "s:apps") { NavRow("Qué apps se envían", if (blocked.isEmpty()) "Todas" else if (blocked.size == 1) "1 bloqueada" else "${blocked.size} bloqueadas", R.drawable.ic_h_apps, MaterialTheme.colorScheme.primary) { go(AppsActivity::class.java) } }
             item(key = "s:upd") {
                 SetRow("Actualizaciones", "Versión ${versionName()}", R.drawable.ic_h_update, MaterialTheme.colorScheme.primary, last = true) {
                     OutlinedTextField(
@@ -440,38 +389,8 @@ private fun Dot(tone: Tone) {
     Box(Modifier.size(12.dp).clip(CircleShape).background(toneColor(tone, MaterialTheme.colorScheme)))
 }
 
-/** Tarjeta desplegable: así la pantalla no es una lista enorme. */
 /** Un PC vinculado, tal y como se muestra en la lista. */
 private class PcRow(val id: String, val name: String, val active: Boolean, val notify: Boolean)
-
-@Composable
-internal fun Section(title: String, summary: String = "", startOpen: Boolean = false, onToggle: ((Boolean) -> Unit)? = null, content: @Composable () -> Unit) {
-    val cs = MaterialTheme.colorScheme
-    var open by rememberSaveable(title) { mutableStateOf(startOpen) }
-    Card(
-        shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = cs.surface),
-        modifier = Modifier.fillMaxWidth().animateContentSize()
-    ) {
-        Column {
-            Row(
-                modifier = Modifier.fillMaxWidth().clickable { open = !open; onToggle?.invoke(open) }.padding(horizontal = 20.dp, vertical = 16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                    if (summary.isNotEmpty()) Text(summary, fontSize = 12.sp, color = cs.onSurfaceVariant)
-                }
-                Text("›", fontSize = 24.sp, color = cs.onSurfaceVariant, modifier = Modifier.rotate(if (open) 90f else 0f))
-            }
-            if (open) {
-                Column(
-                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) { content() }
-            }
-        }
-    }
-}
 
 @Composable
 internal fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
@@ -493,22 +412,6 @@ private fun StatusRow(label: String, ok: Boolean) {
             color = if (ok) Mint else Amber,
             modifier = Modifier.clip(RoundedCornerShape(50)).background((if (ok) Mint else Amber).copy(alpha = 0.16f)).padding(horizontal = 10.dp, vertical = 3.dp)
         )
-    }
-}
-
-@Composable
-private fun AppRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    val cs = MaterialTheme.colorScheme
-    GroupItem {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier.size(34.dp).clip(CircleShape).background(cs.primaryContainer),
-                contentAlignment = Alignment.Center
-            ) { Text(label.take(1).uppercase(), color = cs.onPrimaryContainer, fontWeight = FontWeight.Bold, fontSize = 15.sp) }
-            Spacer(Modifier.width(12.dp))
-            Text(label, modifier = Modifier.weight(1f).padding(end = 8.dp), fontSize = 15.sp)
-            Switch(checked = checked, onCheckedChange = onChange)
-        }
     }
 }
 

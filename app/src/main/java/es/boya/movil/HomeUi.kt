@@ -172,14 +172,14 @@ internal fun GroupLabel(text: String) {
 
 /** Fondo común de la lista de ajustes: cada fila es un trozo de la misma tarjeta. */
 @Composable
-private fun Modifier.group(first: Boolean, last: Boolean): Modifier {
+internal fun Modifier.group(first: Boolean, last: Boolean): Modifier {
     val t = if (first) 24.dp else 0.dp
     val b = if (last) 24.dp else 0.dp
     return this.fillMaxWidth().clip(RoundedCornerShape(topStart = t, topEnd = t, bottomEnd = b, bottomStart = b)).background(MaterialTheme.colorScheme.surface)
 }
 
 @Composable
-private fun Line() {
+internal fun Line() {
     Box(Modifier.padding(start = 68.dp, end = 16.dp).fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)))
 }
 
@@ -225,10 +225,4 @@ internal fun NavRow(title: String, summary: String, @DrawableRes icon: Int, colo
             Text("›", fontSize = 22.sp, color = cs.onSurfaceVariant)
         }
     }
-}
-
-/** Fila suelta dentro de la lista de ajustes (las apps del filtro). */
-@Composable
-internal fun GroupItem(content: @Composable () -> Unit) {
-    Box(Modifier.group(first = false, last = false).padding(horizontal = 16.dp, vertical = 6.dp)) { content() }
 }

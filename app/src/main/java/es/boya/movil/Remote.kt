@@ -1,8 +1,10 @@
 package es.boya.movil
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.os.Handler
 import android.os.Looper
+import android.util.Base64
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -38,6 +40,8 @@ object Remote {
     var actPower by mutableStateOf(false)
     var actShutAt by mutableStateOf(0L)
     var actError by mutableStateOf("")
+    var actArt by mutableStateOf<Bitmap?>(null)   // portada de lo que suena
+    private var actArtKey = ""
 
     private val exec = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
@@ -301,9 +305,17 @@ object Remote {
     /** Pide el estado actual del PC. */
     fun refreshAct(ctx: Context) {
         val app = ctx.applicationContext
+        val have = actArtKey
         exec.execute {
-            val r = request(app, JSONObject().put("type", "act-get"))
-            main.post { handleAct(r) }
+            val r = request(app, JSONObject().put("type", "act-get").put("art", have))
+            val st = r?.json?.optJSONObject("state")
+            val key = if (st != null && st.has("artKey")) st.optString("artKey") else null   // null: no se sabe
+            val data = r?.json?.optString("art") ?: ""
+            val pic = if (key.isNullOrEmpty() || key == have || data.length !in 1..300_000) null else try { Widgets.decode(Base64.decode(data, Base64.DEFAULT)) } catch (e: Exception) { null }
+            main.post {
+                if (key != null && key != actArtKey) { actArt = pic; actArtKey = if (pic != null) key else "" }
+                handleAct(r)
+            }
         }
     }
 

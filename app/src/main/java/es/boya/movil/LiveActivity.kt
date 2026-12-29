@@ -128,7 +128,7 @@ class LiveActivity : ComponentActivity() {
             }
             else if (d.temp > 0) item(key = "l:temp") { Wide("Temperatura", R.drawable.ic_p_temp, warnColor(), d.temp, "°C", "La más alta", Modifier.alpha(dim)) }
             else if (d.bat >= 0) item(key = "l:bat") { Wide("Batería", R.drawable.ic_w_bat, okColor(), d.bat, "%", d.batNote, Modifier.alpha(dim)) }
-            if (d.down.isNotEmpty() || d.ping >= 0) item(key = "l:net") { NetCard(d, Modifier.alpha(dim)) }
+            if (d.down != null || d.ping >= 0) item(key = "l:net") { NetCard(d, Modifier.alpha(dim)) }
         }
     }
 
@@ -185,9 +185,9 @@ class LiveActivity : ComponentActivity() {
     private fun NetCard(d: LiveData, modifier: Modifier) {
         Column(modifier.fillMaxWidth().padding(top = 10.dp).card()) {
             Head("Internet", R.drawable.ic_p_net, okColor()) { if (d.ping >= 0) Text("${d.ping} ms", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            if (d.down.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                Column(Modifier.weight(1f)) { Text("↓ " + d.down, fontSize = 23.sp, fontWeight = FontWeight.Bold); Sub("Mb/s de bajada") }
-                Column(Modifier.weight(1f)) { Text("↑ " + d.up, fontSize = 23.sp, fontWeight = FontWeight.Bold); Sub("Mb/s de subida") }
+            if (d.down != null && d.up != null) Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                Column(Modifier.weight(1f)) { Text("↓ " + d.down.value, fontSize = 23.sp, fontWeight = FontWeight.Bold); Sub(d.down.unit + " de bajada") }
+                Column(Modifier.weight(1f)) { Text("↑ " + d.up.value, fontSize = 23.sp, fontWeight = FontWeight.Bold); Sub(d.up.unit + " de subida") }
             }
         }
     }

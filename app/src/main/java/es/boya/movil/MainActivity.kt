@@ -126,7 +126,12 @@ class MainActivity : ComponentActivity() {
         val ps = store.pcs.filter { it.valid }
         val act = ps.firstOrNull { it.id == store.activeId }?.id ?: ps.firstOrNull()?.id
         pcList = ps.map { PcRow(it.id, it.name.ifEmpty { "PC" }, it.id == act, it.notify) }
-        blocked = store.blocked
+        val all = store.blocked
+        if (all.isEmpty()) blocked = all
+        else Thread {   // sin contar las que ya no están instaladas: el mismo número que dentro
+            val here = packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0).map { it.activityInfo.packageName }.toSet()
+            main.post { blocked = all.filter { it in here }.toSet() }
+        }.start()
         listenerOn = NotificationManagerCompat.getEnabledListenerPackages(this).contains(packageName)
     }
 

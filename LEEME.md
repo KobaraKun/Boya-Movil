@@ -4,6 +4,8 @@ App de Android que manda los avisos del móvil a la isla de **Boya** (en tu PC),
 
 > Aviso honesto: este proyecto está escrito pero **no se ha podido compilar ni probar en un móvil** donde se creó. El protocolo y el cifrado sí están probados contra el receptor de Boya (con un cliente Java equivalente). Si la compilación de GitHub da algún error la primera vez, pásaselo a Claude tal cual.
 
+**Versión 1.25.1** (con Boya 0.44.3 en el PC): en «Equipo en vivo» ya no desaparecen datos al entrar, la velocidad de internet baja a kb/s cuando es pequeña y el nombre de la gráfica cabe en una línea. La portada y «Qué apps se envían» cuentan las mismas apps.
+
 **Versión 1.25.0** (con Boya 0.44.2 en el PC salen también los GHz): **Equipo en vivo**, **Ajustes del PC** (antes «Control remoto») y **Qué apps se envían** estrenan el aspecto de la portada. En Ajustes del PC se ve la portada de lo que suena, cada grupo dice cómo está sin abrirlo y el volumen se silencia tocando su icono. Las apps tienen pantalla propia, con su icono real y un filtro. En «Ver el PC»: botón **Cancelar** mientras esperas, el zoom encaja solo al volver casi al tamaño entero, y los botones se quedan casi transparentes a los 4 segundos (el primer toque los enseña; el rojo no cambia).
 
 **Versión 1.24.1**: el botón para usar otro PC ya no sale cortado, la lista de apps se ordena bien con tildes, y en «Equipo en vivo» el procesador sale casi al momento.

@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Base64
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -42,6 +43,7 @@ object Remote {
     var actError by mutableStateOf("")
     var actArt by mutableStateOf<Bitmap?>(null)   // portada de lo que suena
     private var actArtKey = ""
+    private val play = Held(2500)   // reproducir o pausar recién pulsado
 
     private val exec = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
@@ -269,7 +271,7 @@ object Remote {
         val st = j.optJSONObject("state")
         if (st != null) {
             actState = AState(
-                st.optBoolean("has", false), st.optBoolean("playing", false), st.optString("title", ""), st.optString("artist", ""),
+                st.optBoolean("has", false), play.pick(st.optBoolean("playing", false), SystemClock.elapsedRealtime()), st.optString("title", ""), st.optString("artist", ""),
                 st.optDouble("vol", -1.0), st.optBoolean("mute", false), st.optDouble("bright", -1.0)
             )
         }
@@ -328,10 +330,12 @@ object Remote {
                 "vol" -> { val v = (arg as Number).toDouble(); s.copy(vol = v, mute = if (v > 0) false else s.mute) }
                 "mute" -> s.copy(mute = arg == true)
                 "bright" -> s.copy(bright = (arg as Number).toDouble())
-                "playpause" -> s.copy(playing = !s.playing)
+                "playpause" -> { play.set(!s.playing, SystemClock.elapsedRealtime()); s.copy(playing = !s.playing) }
                 else -> s
             }
         }
+        // la canción y el estado de verdad, en cuanto Windows los tenga (sin esperar al repaso de cada 4 s)
+        if (name == "playpause" || name == "next" || name == "prev") for (ms in longArrayOf(1200, 2700)) main.postDelayed({ refreshAct(app) }, ms)
         val slider = name == "vol" || name == "bright"
         if (slider) actQueue.removeAll { it.first == name }
         actQueue.add(Pair(name, arg))

@@ -26,10 +26,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -282,7 +286,7 @@ private fun MediaKey(@DrawableRes icon: Int, name: String, main: Boolean, onClic
 
 /** Icono, nombre, valor y barra. */
 @Composable
-private fun Level(name: String, value: String, @DrawableRes icon: Int, iconName: String?, onIcon: (() -> Unit)?, content: @Composable () -> Unit) {
+private fun Level(name: String, value: String, @DrawableRes icon: Int, iconName: String?, onIcon: (() -> Unit)?, under: @Composable () -> Unit = {}, content: @Composable () -> Unit) {
     val cs = MaterialTheme.colorScheme
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         val m = Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(cs.surfaceVariant)
@@ -295,7 +299,47 @@ private fun Level(name: String, value: String, @DrawableRes icon: Int, iconName:
                 Text(name, fontSize = 13.5.sp, modifier = Modifier.weight(1f))
                 Text(value, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = cs.primary)
             }
+            under()
             content()
+        }
+    }
+}
+
+@DrawableRes
+private fun outputIcon(kind: Int): Int = when (kind) {
+    Output.HEADPHONES -> R.drawable.ic_p_head
+    Output.SCREEN -> R.drawable.ic_h_pc
+    else -> R.drawable.ic_p_speaker
+}
+
+/** Por dónde suena el PC. Al tocarlo se elige otra salida. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun OutputPill(ctx: Context) {
+    val outs = Remote.actOuts
+    val cur = outs.firstOrNull { it.id == Remote.actOut } ?: return
+    val cs = MaterialTheme.colorScheme
+    var open by remember { mutableStateOf(false) }
+    Row(
+        Modifier.padding(top = 5.dp).clip(RoundedCornerShape(10.dp)).background(cs.primaryContainer).clickable(onClickLabel = "Elegir la salida de sonido") { open = true }.padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(painterResource(outputIcon(cur.kind)), contentDescription = null, tint = cs.primary, modifier = Modifier.size(15.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(cur.title, fontSize = 12.5.sp, color = cs.onPrimaryContainer, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+        Spacer(Modifier.width(7.dp))
+        Text("›", fontSize = 15.sp, color = cs.onSurfaceVariant)
+    }
+    if (open) ModalBottomSheet(onDismissRequest = { open = false }, containerColor = cs.surface) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 24.dp)) {
+            Text("¿Por dónde suena el PC?", fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 6.dp))
+            for ((i, o) in outs.withIndex()) {
+                if (i > 0) Rule()
+                Line2(o.title, o.sub, outputIcon(o.kind), cs.primary, { if (o.id != Remote.actOut) Remote.act(ctx, "output", o.id); open = false }) {
+                    if (o.id == Remote.actOut) Icon(painterResource(R.drawable.ic_p_check), contentDescription = "En uso", tint = cs.primary, modifier = Modifier.size(22.dp))
+                }
+            }
+            Box(Modifier.padding(top = 10.dp)) { Note("Es lo mismo que la pestaña «Salida» de la isla. Cada salida guarda su propio volumen.") }
         }
     }
 }
@@ -326,7 +370,7 @@ private fun NowCard(ctx: Context, s: AState) {
         if (s.vol >= 0) {
             var drag by remember { mutableStateOf<Float?>(null) }
             val shown = (drag ?: s.vol.toFloat()).coerceIn(0f, 1f)
-            Level("Volumen", if (s.mute) "Silenciado" else Math.round(shown * 100).toString() + " %", if (s.mute) R.drawable.ic_p_mute else R.drawable.ic_p_vol, if (s.mute) "Quitar el silencio" else "Silenciar", { Remote.act(ctx, "mute", !s.mute) }) {
+            Level("Volumen", if (s.mute) "Silenciado" else Math.round(shown * 100).toString() + " %", if (s.mute) R.drawable.ic_p_mute else R.drawable.ic_p_vol, if (s.mute) "Quitar el silencio" else "Silenciar", { Remote.act(ctx, "mute", !s.mute) }, { OutputPill(ctx) }) {
                 Slider(value = shown, onValueChange = { drag = it; Remote.act(ctx, "vol", Math.round(it * 100) / 100.0) }, onValueChangeFinished = { drag = null })
             }
         }

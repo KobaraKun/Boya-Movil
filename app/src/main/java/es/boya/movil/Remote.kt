@@ -37,6 +37,8 @@ object Remote {
     var actState by mutableStateOf<AState?>(null)
     var actTabs by mutableStateOf<List<Pair<String, String>>>(emptyList())
     var actApps by mutableStateOf<List<Pair<String, String>>>(emptyList())
+    var actOuts by mutableStateOf<List<Output>>(emptyList())   // salidas de sonido del PC (Boya 0.45)
+    var actOut by mutableStateOf("")
     var actDisabled by mutableStateOf(false)
     var actPower by mutableStateOf(false)
     var actShutAt by mutableStateOf(0L)
@@ -280,6 +282,8 @@ object Remote {
         actShutAt = pw?.optLong("shutAt", 0L) ?: 0L
         actTabs = pairs(j.optJSONArray("tabs"))
         actApps = pairs(j.optJSONArray("apps"))
+        actOuts = pairs(j.optJSONArray("outs")).map { Output.of(it.second, it.first) }
+        actOut = j.optString("out", "")
     }
 
     /** Para el widget (hilo en segundo plano): manda una acción si hace falta y devuelve el estado del PC, o null si no se pudo. */
@@ -334,8 +338,9 @@ object Remote {
                 else -> s
             }
         }
+        if (name == "output") actOut = arg as String
         // la canción y el estado de verdad, en cuanto Windows los tenga (sin esperar al repaso de cada 4 s)
-        if (name == "playpause" || name == "next" || name == "prev") for (ms in longArrayOf(1200, 2700)) main.postDelayed({ refreshAct(app) }, ms)
+        if (name == "playpause" || name == "next" || name == "prev" || name == "output") for (ms in longArrayOf(1200, 2700)) main.postDelayed({ refreshAct(app) }, ms)
         val slider = name == "vol" || name == "bright"
         if (slider) actQueue.removeAll { it.first == name }
         actQueue.add(Pair(name, arg))

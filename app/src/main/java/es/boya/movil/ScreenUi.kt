@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
@@ -139,7 +140,7 @@ internal fun Line2(title: String, sub: String, @DrawableRes icon: Int, color: Co
 }
 
 @Composable
-internal fun Arrow(open: Boolean = false) { Text(if (open) "⌄" else "›", fontSize = 22.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+internal fun Arrow(open: Boolean = false) { Text("›", fontSize = 22.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.rotate(if (open) 90f else 0f)) }
 
 @Composable
 internal fun SwitchLine(title: String, sub: String, @DrawableRes icon: Int, color: Color, on: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {

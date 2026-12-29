@@ -61,8 +61,9 @@ class LiveActivity : ComponentActivity() {
     private val exec = Executors.newSingleThreadExecutor()
     private val busy = AtomicBoolean(false)
     private var running = false
+    private var again = false
 
-    private val tick = object : Runnable {
+    private val tick: Runnable = object : Runnable {
         override fun run() {
             if (!running) return
             poll()
@@ -86,6 +87,8 @@ class LiveActivity : ComponentActivity() {
                     ok = true
                     status = Store(app).pcName.ifEmpty { "PC" } + " · se actualiza cada 3 s"
                     cells = list
+                    // el PC mide el procesador entre dos lecturas: la primera vez se vuelve a preguntar enseguida
+                    if (list.firstOrNull()?.value == -1 && !again) { again = true; handler.removeCallbacks(tick); handler.postDelayed(tick, 700) }
                 }
             }
         }
@@ -147,6 +150,7 @@ class LiveActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         running = true
+        again = false
         handler.removeCallbacks(tick)
         handler.post(tick)
     }

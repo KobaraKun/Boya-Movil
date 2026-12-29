@@ -164,11 +164,12 @@ class MainActivity : ComponentActivity() {
     private fun loadApps() {
         Thread {
             val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            val order = java.text.Collator.getInstance()   // «Cámara» va con la C, no detrás de «Crunchyroll»
             val list = packageManager.queryIntentActivities(i, 0)
                 .map { AppItem(it.activityInfo.packageName, it.loadLabel(packageManager).toString()) }
                 .filter { it.pkg != packageName }
                 .distinctBy { it.pkg }
-                .sortedBy { it.label.lowercase() }
+                .sortedWith { a, b -> order.compare(a.label, b.label) }
             main.post { apps = list }
         }.start()
     }
@@ -314,7 +315,7 @@ class MainActivity : ComponentActivity() {
                         for (pc in pcList) {
                             Text(pc.name + if (pc.active) " · activo" else "", fontWeight = FontWeight.SemiBold)
                             SwitchRow("Enviar avisos a " + pc.name, pc.notify) { store.setNotify(pc.id, it); refresh() }
-                            if (!pc.active) Soft("Usar " + pc.name + " para control remoto y widgets") { store.activeId = pc.id; refresh() }
+                            if (!pc.active) Soft("Usar este PC") { store.activeId = pc.id; refresh() }
                             Soft("Quitar " + pc.name) { store.removePc(pc.id); refresh(); msg = "Quitado."; Status.error = "" }
                         }
                     }

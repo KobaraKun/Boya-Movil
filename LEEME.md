@@ -4,6 +4,8 @@ App de Android que manda los avisos del móvil a la isla de **Boya** (en tu PC),
 
 > Aviso honesto: este proyecto está escrito pero **no se ha podido compilar ni probar en un móvil** donde se creó. El protocolo y el cifrado sí están probados contra el receptor de Boya (con un cliente Java equivalente). Si la compilación de GitHub da algún error la primera vez, pásaselo a Claude tal cual.
 
+**Versión 1.24.1**: el botón para usar otro PC ya no sale cortado, la lista de apps se ordena bien con tildes, y en «Equipo en vivo» el procesador sale casi al momento.
+
 **Versión 1.24.0**: pantalla nueva **«Pantalla y control»** con los ajustes a medida: velocidad al desplazar, inercia y pulsación larga al controlar el PC; cuándo se corta y cuánto dura la pausa cuando el PC controla el móvil; y lado, tamaño y segundos del aviso lateral. «Ver el PC» y «Enseñar mi móvil» estrenan el aspecto de la portada, con 30, 60 y 120 FPS de un toque o a medida. «Ver el PC» se prepara en vertical y gira solo al empezar.
 
 **Versión 1.23.2**: la ayuda de los avisos sin texto dice el nombre exacto de la opción en los Samsung, «Desactivar protecciones de uso compartido de pantalla».

@@ -230,6 +230,9 @@ class ControlOverlay(private val act: Activity, private val root: FrameLayout, p
         private var panX = 0f
         private var panY = 0f
 
+        /** La parte de arriba de la pantalla del PC, donde está la barra de título de una ventana maximizada. El borde mismo no: ahí se saca la barra de Android. */
+        private fun title(e: MotionEvent) = e.y > 5 * dp && py(e.y) in 0f..0.05f
+
         private fun pen(e: MotionEvent) = e.getToolType(0) == MotionEvent.TOOL_TYPE_STYLUS
 
         override fun onHoverEvent(e: MotionEvent): Boolean {
@@ -244,7 +247,7 @@ class ControlOverlay(private val act: Activity, private val root: FrameLayout, p
                 penAt = e.eventTime
                 // con el botón del lápiz pulsado, algunos Samsung mandan 211, 213 y 212 en vez de tocar, mover y levantar
                 when (e.actionMasked) {
-                    MotionEvent.ACTION_DOWN, 211 -> if (e.actionMasked == 211 || e.buttonState and MotionEvent.BUTTON_STYLUS_PRIMARY != 0) mouse.penButton(e.x, e.y) else mouse.down(e.x, e.y, e.eventTime)
+                    MotionEvent.ACTION_DOWN, 211 -> if (e.actionMasked == 211 || e.buttonState and MotionEvent.BUTTON_STYLUS_PRIMARY != 0) mouse.penButton(e.x, e.y) else mouse.down(e.x, e.y, e.eventTime, title(e))
                     MotionEvent.ACTION_MOVE, 213 -> mouse.move(e.x, e.y, e.eventTime)
                     MotionEvent.ACTION_UP, 212 -> mouse.up(e.x, e.y, e.eventTime)
                     MotionEvent.ACTION_CANCEL -> mouse.cancel()
@@ -255,7 +258,7 @@ class ControlOverlay(private val act: Activity, private val root: FrameLayout, p
             if (e.eventTime - penAt < 600) { if (e.actionMasked == MotionEvent.ACTION_DOWN) return false }
             if (!active) return look(e)
             when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { two = false; mouse.down(e.x, e.y, e.eventTime) }
+                MotionEvent.ACTION_DOWN -> { two = false; mouse.down(e.x, e.y, e.eventTime, title(e)) }
                 MotionEvent.ACTION_POINTER_DOWN -> if (e.pointerCount == 2) { two = true; pinch(e) }
                 MotionEvent.ACTION_MOVE -> if (two) { if (e.pointerCount >= 2) pinch(e) } else mouse.move(e.x, e.y, e.eventTime)
                 MotionEvent.ACTION_UP -> { mouse.up(e.x, e.y, e.eventTime); if (two) released() }

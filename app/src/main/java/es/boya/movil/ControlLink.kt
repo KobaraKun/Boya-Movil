@@ -177,9 +177,12 @@ class TouchMouse(private val out: Out, private val slop: Float, private val whee
     private var vx = 0f
     private var vy = 0f
     private var flingT = 0L
+    private var title = false
     private var stopped = false         // este toque ha servido para frenar la página: no es un clic
 
-    fun down(x: Float, y: Float, now: Long) {
+    /** grab: se ha tocado una barra de título, donde no hay nada que desplazar: deslizar arrastra la ventana. */
+    fun down(x: Float, y: Float, now: Long, grab: Boolean = false) {
+        title = grab
         stopped = flinging
         stopFling()
         x0 = x; y0 = y; lx = x; ly = y
@@ -192,7 +195,7 @@ class TouchMouse(private val out: Out, private val slop: Float, private val whee
         if (s == S.PRESSED || s == S.SCROLL) { trace.addLast(floatArrayOf((now - traceT).toFloat(), x, y)); while (trace.size > 40) trace.removeFirst() }
         when (s) {
             // lo recorrido hasta aquí también cuenta: lx, ly siguen donde se apoyó el dedo
-            S.PRESSED -> if (far(x, y, 1f)) { out.timer(0); s = S.SCROLL; restX = 0f; restY = 0f; wheelT = 0; scroll(x, y, now, false) }
+            S.PRESSED -> if (title && far(x, y, 1f)) { out.timer(0); s = S.DRAG; lx = x; ly = y; out.down(0, x0, y0); out.move(x, y) } else if (far(x, y, 1f)) { out.timer(0); s = S.SCROLL; restX = 0f; restY = 0f; wheelT = 0; scroll(x, y, now, false) }
             S.HELD -> if (far(x, y, 1.6f)) { s = S.DRAG; lx = x; ly = y; out.down(0, x0, y0); out.move(x, y) }
             S.BUTTON -> if (far(x, y, 0.5f)) { s = S.DRAG; lx = x; ly = y; out.down(0, x0, y0); out.move(x, y) }
             S.DRAG -> { lx = x; ly = y; out.move(x, y) }

@@ -191,21 +191,53 @@ internal fun AlwaysOn(text: String) {
     }
 }
 
-/** Dibujo del PC en la cabecera de «Ver el PC». */
+/** Cabecera de «Ver el PC»: el portátil y el móvil, con lo mismo en los dos o cada uno con lo suyo. */
 @Composable
-internal fun PcPicture(label: String) {
+internal fun DuoPicture(ext: Boolean, left: Boolean) {
     val cs = MaterialTheme.colorScheme
+    val line = cs.primary.copy(alpha = 0.5f)
+    val a = cs.primary.copy(alpha = 0.75f)
+    val b = blueColor().copy(alpha = 0.75f)
+    val black = Color(0xFF0E0E15)
+    val laptop: @Composable () -> Unit = {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(Modifier.width(148.dp).height(88.dp).clip(RoundedCornerShape(8.dp)).background(black).border(3.dp, line, RoundedCornerShape(8.dp)).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(Modifier.width(64.dp).height(52.dp).clip(RoundedCornerShape(4.dp)).background(a))
+                if (!ext) Box(Modifier.width(38.dp).height(32.dp).clip(RoundedCornerShape(4.dp)).background(b))
+            }
+            Box(Modifier.width(170.dp).height(6.dp).clip(RoundedCornerShape(bottomStart = 6.dp, bottomEnd = 6.dp)).background(line))
+        }
+    }
+    val phone: @Composable () -> Unit = {
+        Row(Modifier.width(104.dp).height(50.dp).clip(RoundedCornerShape(9.dp)).background(black).border(3.dp, line, RoundedCornerShape(9.dp)).padding(9.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            if (ext) Box(Modifier.fillMaxSize().clip(RoundedCornerShape(3.dp)).background(b))
+            else {
+                Box(Modifier.width(44.dp).height(30.dp).clip(RoundedCornerShape(3.dp)).background(a))
+                Box(Modifier.width(26.dp).height(18.dp).clip(RoundedCornerShape(3.dp)).background(b))
+            }
+        }
+    }
     Column(
         Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 6.dp).clip(RoundedCornerShape(24.dp)).background(Brush.linearGradient(listOf(cs.primaryContainer, cs.surface))).padding(vertical = 18.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Column(Modifier.width(190.dp).height(108.dp).clip(RoundedCornerShape(9.dp)).background(Color(0xFF0E0E15)).border(3.dp, cs.primary.copy(alpha = 0.4f), RoundedCornerShape(9.dp)).padding(horizontal = 14.dp, vertical = 14.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Box(Modifier.width(80.dp).height(54.dp).clip(RoundedCornerShape(5.dp)).background(cs.primary.copy(alpha = 0.4f)))
-                Box(Modifier.width(66.dp).height(36.dp).clip(RoundedCornerShape(5.dp)).background(blueColor().copy(alpha = 0.4f)))
-            }
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Bottom) {
+            if (ext && left) { phone(); laptop() } else { laptop(); phone() }
         }
-        if (label.isNotEmpty()) Text(label, fontSize = 13.sp, color = cs.onSurfaceVariant, modifier = Modifier.padding(top = 10.dp))
+        Text(if (!ext) "Lo mismo en los dos" else if (left) "El móvil es otra pantalla, a la izquierda" else "El móvil es otra pantalla, a la derecha", fontSize = 13.sp, color = cs.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp))
+    }
+}
+
+/** Algo que hay que hacer antes de seguir. */
+@Composable
+internal fun NeedCard(title: String, text: String) {
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 6.dp).clip(RoundedCornerShape(24.dp)).background(warnColor().copy(alpha = 0.14f)).padding(horizontal = 16.dp, vertical = 15.dp)) {
+        Icon(painterResource(R.drawable.ic_h_pc), contentDescription = null, tint = warnColor(), modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(13.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(text, fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 

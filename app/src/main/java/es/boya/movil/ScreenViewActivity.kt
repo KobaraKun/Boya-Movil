@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -38,10 +39,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import kotlinx.coroutines.delay
 import org.json.JSONObject
 import java.io.IOException
 import java.security.GeneralSecurityException
@@ -72,6 +75,12 @@ class ScreenViewActivity : ComponentActivity(), SurfaceHolder.Callback {
     private var q by mutableStateOf("mid")
     private var mon by mutableStateOf(0)
     private var fps by mutableStateOf(30)
+    private var ext by mutableStateOf(false)         // «Ampliar»: el móvil es otra pantalla del PC
+    private var extLeft by mutableStateOf(false)
+    private var extSize by mutableStateOf("normal")
+    private var extPc by mutableStateOf("")          // lo que dice el PC (Extend); vacío mientras no contesta
+    private var asking = false
+    private val noPc = "No se puede hablar con el PC. ¿Está Boya abierta en el mismo Wi-Fi?"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -83,6 +92,10 @@ class ScreenViewActivity : ComponentActivity(), SurfaceHolder.Callback {
         mon = sp.getInt("mon", 0)
         fps = sp.getInt("fps", 30).coerceIn(10, 120)
         wantCtl = sp.getBoolean("ctl", false)
+        ext = sp.getBoolean("ext", false)
+        extLeft = sp.getBoolean("extLeft", false)
+        extSize = sp.getString("extSize", "normal") ?: "normal"
+        if (extSize !in Extend.sizes) extSize = "normal"
 
         root = FrameLayout(this)
         root.setBackgroundColor(Color.BLACK)
@@ -109,19 +122,31 @@ class ScreenViewActivity : ComponentActivity(), SurfaceHolder.Callback {
         setContentView(root)
         ViewCompat.setOnApplyWindowInsetsListener(root) { _, i -> overlay.keyboard(i.getInsets(WindowInsetsCompat.Type.ime()).bottom); i }
         if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)   // la pantalla del PC no se queda en «apps recientes»
-        loadScreens()
     }
 
     @Composable
     private fun Panel() {
         val list = rememberLazyListState()
         // el aviso sale debajo de todo: que se vea sin tener que bajar a buscarlo
-        LaunchedEffect(status) { if (status.isNotEmpty()) list.animateScrollToItem(4) }
+        LaunchedEffect(status) { if (status.isNotEmpty()) list.animateScrollToItem((list.layoutInfo.totalItemsCount - 1).coerceAtLeast(0)) }
+        // si falta instalarla en el PC, se vuelve a mirar mientras se está aquí: al acabar allí el botón se enciende solo
+        LaunchedEffect(ext, extPc) { while (ext && (extPc == Extend.NONE || extPc == Extend.OFF)) { delay(4000); if (!busy && shown) loadScreens() } }
         BoyaPage("Ver el PC", "El PC te pedirá permiso cada vez", { finish() }, list) {
-            item(key = "v:pic") { PcPicture(screens.firstOrNull { it.first == mon }?.second ?: "") }
+            item(key = "v:mode") {
+                Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp)) { Seg(listOf("Duplicar", "Ampliar"), if (ext) 1 else 0, !busy) { i -> ext = i == 1; status = ""; save { putBoolean("ext", ext) } } }
+            }
+            item(key = "v:pic") { DuoPicture(ext, extLeft) }
+            val need = if (ext) Extend.missing(extPc) else null
+            if (need != null) item(key = "v:need") { NeedCard(need.first, need.second) }
+            else if (ext) item(key = "v:ext") {
+                Group("Segunda pantalla") {
+                    Field("Tu móvil está a la…") { Seg(listOf("Izquierda", "Derecha"), if (extLeft) 0 else 1, !busy) { i -> extLeft = i == 0; save { putBoolean("extLeft", extLeft) } } }
+                    Field("Tamaño de la letra") { Seg(listOf("Pequeña", "Normal", "Grande"), Extend.sizes.indexOf(extSize), !busy) { i -> extSize = Extend.sizes[i]; save { putString("extSize", extSize) } } }
+                }
+            }
             item(key = "v:img") {
                 Group("Imagen") {
-                    if (screens.size > 1) Field("Pantalla") { Seg(screens.map { it.second }, screens.indexOfFirst { it.first == mon }) { mon = screens[it].first; save { putInt("mon", mon) } } }
+                    if (!ext && screens.size > 1) Field("Pantalla") { Seg(screens.map { it.second }, screens.indexOfFirst { it.first == mon }) { mon = screens[it].first; save { putInt("mon", mon) } } }
                     QualityFields(q, fps, true, { q = it; save { putString("q", it) } }, { fps = it; save { putInt("fps", it) } })
                 }
             }
@@ -133,11 +158,18 @@ class ScreenViewActivity : ComponentActivity(), SurfaceHolder.Callback {
                     Line2("Ajustes de control", "Velocidad, inercia, pulsación larga", R.drawable.ic_s_wheel, c, { startActivity(Intent(this@ScreenViewActivity, ScreenTuneActivity::class.java)) }) { Arrow() }
                 }
             }
+            if (ext) item(key = "v:help") {
+                Group("Ayuda") {
+                    Fold("Si el PC se queda en negro", "Guía paso a paso, sin necesitar el PC", R.drawable.ic_h_pc) {
+                        for ((n, t) in Extend.guide.withIndex()) Text("${n + 1}. $t", fontSize = 13.sp, lineHeight = 19.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
             item(key = "v:go") {
                 Column(Modifier.fillMaxWidth().padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (status.isNotEmpty()) Banner(status, if (busy) Tone.INFO else Tone.WARN)
                     if (busy) Soft(if (leaving) "Cancelando…" else "Cancelar", !leaving) { cancelAsk() }
-                    else Primary("Ver el PC") { if (canCtl && wantCtl) confirmUser() else begin(false) }
+                    else Primary(if (ext) "Usar como pantalla" else "Ver el PC", !ext || extPc == Extend.OK) { if (canCtl && wantCtl) confirmUser() else begin(false) }
                 }
             }
         }
@@ -157,15 +189,20 @@ class ScreenViewActivity : ComponentActivity(), SurfaceHolder.Callback {
 
     /** Pregunta al PC qué pantallas tiene. */
     private fun loadScreens() {
+        if (asking) return
+        asking = true
         val app = applicationContext
         Thread {
             val r = try { Remote.request(app, JSONObject().put("type", "scr-info")) } catch (e: Exception) { null }
             val j = r?.json
             runOnUiThread {
-                if (r == null || r.code != 200 || j == null) { status = "No se puede hablar con el PC. ¿Está Boya abierta en el mismo Wi-Fi?"; return@runOnUiThread }
+                asking = false
+                if (r == null || r.code != 200 || j == null) { status = noPc; return@runOnUiThread }
+                if (status == noPc) status = ""
                 if (!j.optBoolean("on", true)) { status = "El PC no deja ver su pantalla (Boya → Ajustes → Pantalla y control)."; return@runOnUiThread }
                 val can = j.optBoolean("ctl", false)
                 canCtl = can
+                extPc = Extend.state(j)
                 asked = true
                 val arr = j.optJSONArray("screens")
                 val list = ArrayList<Pair<Int, String>>()
@@ -184,7 +221,9 @@ class ScreenViewActivity : ComponentActivity(), SurfaceHolder.Callback {
     // al girar para empezar a ver, Android puede rehacer la superficie: solo se corta si ya se estaba viendo
     override fun surfaceDestroyed(h: SurfaceHolder) { holder = null; if (running && playing) stopAll() }
 
-    override fun onStop() { super.onStop(); stopAll(); busy = false; leaving = false; wide(false); panel.visibility = View.VISIBLE; closeBtn.visibility = View.GONE }
+    @Volatile private var shown = false
+    override fun onStart() { super.onStart(); shown = true; loadScreens() }   // también al volver: puede que se acabe de instalar en el PC
+    override fun onStop() { super.onStop(); shown = false; stopAll(); busy = false; leaving = false; wide(false); panel.visibility = View.VISIBLE; closeBtn.visibility = View.GONE }
     override fun onDestroy() { stopAll(); super.onDestroy() }
 
     private fun stopAll() {
@@ -231,13 +270,14 @@ class ScreenViewActivity : ComponentActivity(), SurfaceHolder.Callback {
         playing = false
         leaving = false
         busy = true
-        status = "Pidiendo la pantalla al PC…"
+        status = if (ext) "Pidiendo al PC una segunda pantalla…" else "Pidiendo la pantalla al PC…"
         val app = applicationContext
         val sid = randomSid()
         val m = mon
         val quality = q
         val f = fps
-        worker = Thread { session(app, sid, m, quality, f, ctl) }.also { it.start() }
+        val more = if (ext) Extend.request(root.width, root.height, extSize, extLeft) else null
+        worker = Thread { session(app, sid, m, quality, f, ctl, more) }.also { it.start() }
     }
 
     private fun randomSid(): String {
@@ -251,7 +291,7 @@ class ScreenViewActivity : ComponentActivity(), SurfaceHolder.Callback {
         runOnUiThread { if (overlay.running) overlay.stop(); status = msg; busy = false; wide(false); panel.visibility = View.VISIBLE; closeBtn.visibility = View.GONE }
     }
 
-    private fun session(app: android.content.Context, sid: String, mon: Int, quality: String, fps: Int, ctl: Boolean) {
+    private fun session(app: android.content.Context, sid: String, mon: Int, quality: String, fps: Int, ctl: Boolean, more: JSONObject?) {
         var codec: MediaCodec? = null
         var started = false
         try {
@@ -259,7 +299,9 @@ class ScreenViewActivity : ComponentActivity(), SurfaceHolder.Callback {
             val t0 = System.currentTimeMillis()
             var cfg: JSONObject? = null
             while (running) {
-                val r = Remote.request(app, JSONObject().put("type", "scr-start").put("sid", sid).put("mon", mon).put("q", quality).put("fps", fps).put("ctl", ctl).put("name", Device.name(this)))
+                val ask = JSONObject().put("type", "scr-start").put("sid", sid).put("mon", mon).put("q", quality).put("fps", fps).put("ctl", ctl).put("name", Device.name(this))
+                if (more != null) ask.put("ext", more)
+                val r = Remote.request(app, ask)
                 if (!running) { started = true; break }   // cancelado mientras se preguntaba
                 val j = r?.json
                 if (r == null || r.code != 200 || j == null) { fail("No se puede hablar con el PC."); return }

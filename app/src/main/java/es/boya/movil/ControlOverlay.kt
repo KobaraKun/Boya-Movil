@@ -10,6 +10,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.text.InputType
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
@@ -21,6 +22,7 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -28,7 +30,7 @@ import android.widget.Toast
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 
-/** Todo lo que se ve y se toca al controlar el PC: gestos sobre la imagen, barra lateral y teclas de PC encima del teclado. */
+/** Todo lo que se ve y se toca al controlar el PC: gestos sobre la imagen, isla de botones y teclas de PC encima del teclado. */
 @SuppressLint("ViewConstructor", "ClickableViewAccessibility")
 class ControlOverlay(private val act: Activity, private val root: FrameLayout, private val surface: View, private val onEnd: () -> Unit) {
     private val dp = act.resources.displayMetrics.density
@@ -46,19 +48,21 @@ class ControlOverlay(private val act: Activity, private val root: FrameLayout, p
     private var ty = 0f
     private var shift = 0f             // lo que sube la imagen para que el teclado no tape lo que se escribe
     private var lastY = 0f
-    private var dim = false            // barra casi transparente, para no tapar la imagen
-    private val dimRun: Runnable = Runnable { fade(true) }
     private val settleRun: Runnable = object : Runnable { override fun run() { if (settling) { settling = settle(); if (settling) pad.postOnAnimation(this) } } }
     private var settling = false
 
     private val pad = Pad(act)
     private val catcher = Catcher(act)
-    private val bar = LinearLayout(act)
+    private val pill = FrameLayout(act)
+    private val scrim = View(act)
+    private val row = HorizontalScrollView(act)
     private val keys = LinearLayout(act)
     private val dot = View(act)
     private val mods = LinkedHashMap<Int, TextView>()
     private val on = HashSet<Int>()
     private lateinit var modeBtn: ImageView
+    private lateinit var otherBtn: View
+    private var many = false           // el PC tiene otra pantalla a la que mandar la ventana
 
     private val holdRun: Runnable = Runnable { mouse.timer() }
     private val flingRun: Runnable = object : Runnable { override fun run() { if (link != null && mouse.tick(SystemClock.uptimeMillis())) pad.postOnAnimation(this) } }
@@ -77,7 +81,7 @@ class ControlOverlay(private val act: Activity, private val root: FrameLayout, p
         val full = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
         root.addView(catcher, FrameLayout.LayoutParams(1, 1))
         root.addView(pad, full)
-        buildBar()
+        buildIsland()
         buildKeys()
         place()
         show(false)
@@ -105,8 +109,9 @@ class ControlOverlay(private val act: Activity, private val root: FrameLayout, p
     }
 
     // ---------- empezar y terminar ----------
-    fun start(l: ControlLink, extended: Boolean) {
+    fun start(l: ControlLink, extended: Boolean, screens: Int) {
         link = l
+        many = extended || screens > 1
         ext = extended
         val p = ScreenPrefs(act)
         mouse.speed = p.speed
@@ -119,8 +124,6 @@ class ControlOverlay(private val act: Activity, private val root: FrameLayout, p
         apply()
         paintMode()
         show(true)
-        bar.visibility = View.VISIBLE
-        wake()
         keys.visibility = View.GONE
     }
 
@@ -129,7 +132,6 @@ class ControlOverlay(private val act: Activity, private val root: FrameLayout, p
         link = null
         mouse.cancel()
         settling = false
-        main.removeCallbacks(dimRun)
         l.stop()
         hideKeyboard()
         clearMods()
@@ -160,15 +162,16 @@ class ControlOverlay(private val act: Activity, private val root: FrameLayout, p
         (keys.layoutParams as FrameLayout.LayoutParams).let { it.bottomMargin = ime; keys.layoutParams = it }
         val free = root.height - ime - 44 * dp
         shift = if (open) maxOf(0f, lastY - free * 0.6f) else 0f
-        bar.visibility = if (open) View.GONE else View.VISIBLE
-        if (!open) wake()
         apply()
     }
 
     private fun show(v: Boolean) {
         val s = if (v) View.VISIBLE else View.GONE
         pad.visibility = s
-        bar.visibility = s
+        pill.visibility = s
+        scrim.visibility = View.GONE
+        row.animate().cancel()
+        row.visibility = View.GONE
         dot.visibility = s
         catcher.visibility = s
         if (!v) keys.visibility = View.GONE
@@ -357,52 +360,120 @@ class ControlOverlay(private val act: Activity, private val root: FrameLayout, p
     private fun round(c: Int, r: Float) = GradientDrawable().also { it.setColor(c); it.cornerRadius = r * dp }
     private fun circle(c: Int) = GradientDrawable().also { it.shape = GradientDrawable.OVAL; it.setColor(c) }
 
-    private fun paintMode() { modeBtn.background = circle(Color.parseColor(if (active) "#7C5CFF" else "#2A2A36")) }
+    private fun paintMode() { modeBtn.background = round(Color.parseColor(if (active) "#7C5CFF" else "#2F2F3C"), 14f) }
 
-    /** La barra se enseña entera y, si no se toca en unos segundos, se queda casi transparente. El botón rojo no cambia nunca. */
-    private fun wake() {
-        fade(false)
-        main.removeCallbacks(dimRun)
-        main.postDelayed(dimRun, 4000)
+    // ---------- isla: cerrada es una pastillita arriba en el centro; al tocarla se estira en una fila de botones ----------
+    private val isOpen: Boolean get() = scrim.visibility == View.VISIBLE
+
+    private fun openRow() {
+        scrim.visibility = View.VISIBLE
+        pill.visibility = View.INVISIBLE
+        otherBtn.visibility = if (many) View.VISIBLE else View.GONE
+        row.animate().cancel()
+        row.visibility = View.VISIBLE
+        row.post { row.pivotX = row.width / 2f; row.pivotY = 0f }
+        row.alpha = 0f
+        row.scaleX = 0.5f
+        row.scaleY = 0.4f
+        row.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(180).withEndAction(null).start()
     }
 
-    private fun fade(v: Boolean) {
-        dim = v
-        bar.background?.alpha = if (v) 32 else 255
-        for (i in 0 until bar.childCount - 1) bar.getChildAt(i).alpha = if (v) 0.3f else 1f
+    private fun closeRow() {
+        scrim.visibility = View.GONE
+        if (link != null) pill.visibility = View.VISIBLE
+        row.animate().cancel()
+        row.animate().alpha(0f).scaleX(0.5f).scaleY(0.4f).setDuration(130).withEndAction { row.visibility = View.GONE }.start()
     }
 
-    private fun buildBar() {
-        bar.orientation = LinearLayout.VERTICAL
-        bar.background = round(Color.parseColor("#ED121218"), 26f)
-        val p = (6 * dp).toInt()
-        bar.setPadding(p, p, p, p)
-        fun add(icon: Int, name: String, color: String, always: Boolean = false, f: () -> Unit): ImageView {
-            val v = ImageView(act)
-            v.setImageResource(icon)
-            v.contentDescription = name
-            v.background = circle(Color.parseColor(color))
+    /** Un toque corto en la pastillita la abre. Si se arrastra desde ella, el arrastre es para lo que hay debajo (la barra de título de una ventana). */
+    private fun pillTouch(e: MotionEvent): Boolean {
+        val x = pill.left + e.x
+        val y = pill.top + e.y
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN, 211 -> mouse.penButton(x, y)
+            MotionEvent.ACTION_MOVE, 213 -> if (active) mouse.move(x, y, e.eventTime)
+            MotionEvent.ACTION_UP, 212 -> if (mouse.dragging) mouse.up(x, y, e.eventTime) else { mouse.cancel(); pill.performClick() }
+            MotionEvent.ACTION_CANCEL -> mouse.cancel()
+        }
+        return true
+    }
+
+    private fun buildIsland() {
+        // cerrada: se ve de 92 x 15 dp, y se puede tocar un poco alrededor
+        val shape = LinearLayout(act)
+        shape.gravity = Gravity.CENTER
+        shape.background = round(Color.parseColor("#E60C0C11"), 8f).also { it.setStroke(1, Color.parseColor("#3A3A48")) }
+        val line = View(act)
+        line.background = round(Color.parseColor("#8F7BFF"), 2f)
+        shape.addView(line, LinearLayout.LayoutParams((36 * dp).toInt(), (4 * dp).toInt()))
+        val sp = FrameLayout.LayoutParams((92 * dp).toInt(), (15 * dp).toInt())
+        sp.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+        sp.setMargins(0, (4 * dp).toInt(), 0, 0)
+        pill.addView(shape, sp)
+        pill.contentDescription = "Botones"
+        pill.setOnClickListener { openRow() }
+        pill.setOnTouchListener { _, e -> pillTouch(e) }
+        val pp = FrameLayout.LayoutParams((104 * dp).toInt(), (25 * dp).toInt())
+        pp.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+        root.addView(pill, pp)
+
+        // abierta: tocar fuera la cierra, y ese toque no llega al PC
+        scrim.setOnTouchListener { _, e ->
+            if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL || e.actionMasked == 212) closeRow()
+            true
+        }
+        root.addView(scrim, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+
+        val list = LinearLayout(act)
+        list.orientation = LinearLayout.HORIZONTAL
+        list.setPadding((8 * dp).toInt(), (9 * dp).toInt(), (8 * dp).toInt(), (8 * dp).toInt())
+        fun add(icon: Int, name: String, color: String, f: () -> Unit): LinearLayout {
+            val v = LinearLayout(act)
+            v.orientation = LinearLayout.VERTICAL
+            v.gravity = Gravity.CENTER_HORIZONTAL
+            val im = ImageView(act)
+            im.setImageResource(icon)
+            im.background = round(Color.parseColor(color), 14f)
             val i = (10 * dp).toInt()
-            v.setPadding(i, i, i, i)
-            // casi transparente: el primer toque solo la enseña, para no pegar ni deshacer sin querer
-            v.setOnClickListener { if (dim && !always) wake() else { wake(); f() } }
-            val lp = LinearLayout.LayoutParams((40 * dp).toInt(), (40 * dp).toInt())
-            lp.setMargins(0, (3 * dp).toInt(), 0, (3 * dp).toInt())
-            bar.addView(v, lp)
+            im.setPadding(i, i, i, i)
+            v.addView(im, LinearLayout.LayoutParams((42 * dp).toInt(), (42 * dp).toInt()))
+            val t = TextView(act)
+            t.text = name
+            t.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 10.5f)
+            t.setTextColor(Color.parseColor("#D6D6E0"))
+            t.gravity = Gravity.CENTER
+            t.maxLines = 1
+            val tp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+            tp.setMargins(0, (4 * dp).toInt(), 0, 0)
+            v.addView(t, tp)
+            v.contentDescription = name
+            // se cierra sola al usarla
+            v.setOnClickListener { closeRow(); f() }
+            list.addView(v, LinearLayout.LayoutParams((66 * dp).toInt(), LinearLayout.LayoutParams.WRAP_CONTENT))
             return v
         }
-        modeBtn = add(R.drawable.ic_ctl_mouse, "Controlar o solo mirar", "#7C5CFF") { active = !active; mouse.cancel(); paintMode(); toast(if (active) "Los toques van al PC." else "Solo mirar: los toques mueven la imagen.", true) }
-        add(R.drawable.ic_ctl_keyboard, "Teclado", "#2A2A36") { showKeyboard() }
-        add(R.drawable.ic_ctl_copy, "Copiar", "#2A2A36") { link?.combo(listOf(ControlLink.CTRL), 'C'.code) }
-        add(R.drawable.ic_ctl_paste, "Pegar", "#2A2A36") { link?.combo(listOf(ControlLink.CTRL), 'V'.code) }
-        add(R.drawable.ic_ctl_undo, "Deshacer", "#2A2A36") { link?.combo(listOf(ControlLink.CTRL), 'Z'.code) }
-        add(R.drawable.ic_ctl_close, "Dejar de controlar", "#D92F42", true) { stop() }
-        val lp = FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT)
-        lp.gravity = Gravity.END or Gravity.CENTER_VERTICAL
-        lp.setMargins(0, 0, (12 * dp).toInt(), 0)
-        root.addView(bar, lp)
-        // tocar el punto rojo esconde o enseña la barra
-        dot.setOnClickListener { bar.visibility = if (bar.visibility == View.VISIBLE) View.GONE else View.VISIBLE; wake() }
+        val gray = "#2F2F3C"
+        modeBtn = add(R.drawable.ic_ctl_mouse, "Controlar", "#7C5CFF") { active = !active; mouse.cancel(); paintMode(); toast(if (active) "Los toques van al PC." else "Solo mirar: los toques mueven la imagen.", true) }.getChildAt(0) as ImageView
+        add(R.drawable.ic_ctl_keyboard, "Teclado", gray) { showKeyboard() }
+        add(R.drawable.ic_ctl_copy, "Copiar", gray) { link?.combo(listOf(ControlLink.CTRL), 'C'.code) }
+        add(R.drawable.ic_ctl_paste, "Pegar", gray) { link?.combo(listOf(ControlLink.CTRL), 'V'.code) }
+        add(R.drawable.ic_ctl_undo, "Deshacer", gray) { link?.combo(listOf(ControlLink.CTRL), 'Z'.code) }
+        add(R.drawable.ic_ctl_all, "Todo", gray) { link?.combo(listOf(ControlLink.CTRL), 'A'.code) }
+        add(R.drawable.ic_ctl_start, "Inicio", gray) { link?.tap(ControlLink.WIN) }
+        add(R.drawable.ic_ctl_windows, "Ventanas", gray) { link?.combo(listOf(ControlLink.WIN), ControlLink.TAB) }
+        add(R.drawable.ic_ctl_desktop, "Escritorio", gray) { link?.combo(listOf(ControlLink.WIN), 'D'.code) }
+        otherBtn = add(R.drawable.ic_ctl_screen, "Otra pantalla", gray) { link?.combo(listOf(ControlLink.WIN, ControlLink.SHIFT), ControlLink.RIGHT) }
+        add(R.drawable.ic_ctl_close, "Salir", "#D92F42") { stop() }
+        // si no caben (letra muy grande, móvil estrecho), la fila se desliza
+        row.isHorizontalScrollBarEnabled = false
+        row.background = round(Color.parseColor("#F2181821"), 24f).also { it.setStroke(1, Color.parseColor("#3A3A48")) }
+        row.addView(list)
+        val rp = FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT)
+        rp.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+        rp.setMargins((6 * dp).toInt(), (4 * dp).toInt(), (6 * dp).toInt(), 0)
+        root.addView(row, rp)
+        // el punto de estado también la abre y la cierra
+        dot.setOnClickListener { if (isOpen) closeRow() else openRow() }
     }
 
     private fun buildKeys() {

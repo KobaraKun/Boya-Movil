@@ -421,7 +421,7 @@ class ScreenViewActivity : ComponentActivity(), SurfaceHolder.Callback {
                 val code = t?.up?.connect(t.host, t.port, t.sealed) ?: 0
                 if (t == null || code != 101) { t?.up?.close(); throw IOException("HTTP $code") }
                 lateinit var l: ControlLink
-                l = ControlLink(t.up) { e -> runOnUiThread { if (e == ControlLink.ON) { if (running) { closeBtn.visibility = View.GONE; overlay.start(l, ext) } else l.stop() } else overlay.event(e) } }
+                l = ControlLink(t.up) { e -> runOnUiThread { if (e == ControlLink.ON) { if (running) { closeBtn.visibility = View.GONE; overlay.start(l, ext, screens.size) } else l.stop() } else overlay.event(e) } }
                 l.start()
             } catch (e: Exception) {
                 runOnUiThread { Toast.makeText(this, "No se pudo empezar a controlar. Sigues viendo la pantalla.", Toast.LENGTH_LONG).show() }

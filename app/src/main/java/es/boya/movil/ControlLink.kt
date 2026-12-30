@@ -313,6 +313,8 @@ class TouchMouse(private val out: Out, private val slop: Float, private val whee
     /** Tocar con el botón del lápiz pulsado. Sin él, el lápiz usa down(), como el dedo. */
     fun penButton(x: Float, y: Float) { cancel(); x0 = x; y0 = y; lx = x; ly = y; s = S.BUTTON }
 
+    val dragging: Boolean get() = s == S.DRAG
+
     private fun far(x: Float, y: Float, k: Float) = Math.hypot((x - x0).toDouble(), (y - y0).toDouble()) > slop * k
 }
 

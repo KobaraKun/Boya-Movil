@@ -4,6 +4,7 @@ import android.app.KeyguardManager
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.hardware.biometrics.BiometricManager
 import android.hardware.biometrics.BiometricPrompt
 import android.media.MediaCodec
@@ -18,6 +19,7 @@ import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.FrameLayout
@@ -119,8 +121,18 @@ class ScreenViewActivity : ComponentActivity(), SurfaceHolder.Callback {
         clp.setMargins(16, 16, 16, 16)
         root.addView(closeBtn, clp)
         overlay = ControlOverlay(this, root, surface) { closeBtn.visibility = if (running) View.VISIBLE else View.GONE }
+        // la ventana llega también a la franja de la cámara (root no: sigue apartado), para poder poner ahí el punto de estado
+        if (Build.VERSION.SDK_INT >= 28) window.attributes = window.attributes.also { it.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES }
         setContentView(root)
-        ViewCompat.setOnApplyWindowInsetsListener(root) { _, i -> overlay.keyboard(i.getInsets(WindowInsetsCompat.Type.ime()).bottom); i }
+        ViewCompat.setOnApplyWindowInsetsListener(root) { _, i ->
+            overlay.keyboard(i.getInsets(WindowInsetsCompat.Type.ime()).bottom)
+            // lo normal es que Android ya aparte la imagen de la cámara y aquí llegue 0; si no, se aparta ahora
+            val c = i.getInsets(WindowInsetsCompat.Type.displayCutout())
+            val lp = root.layoutParams as? ViewGroup.MarginLayoutParams
+            if (lp != null && (lp.leftMargin != c.left || lp.rightMargin != c.right)) { lp.leftMargin = c.left; lp.rightMargin = c.right; root.layoutParams = lp }
+            root.post { if (overlay.running) overlay.place() }
+            i
+        }
         if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)   // la pantalla del PC no se queda en «apps recientes»
     }
 
@@ -179,6 +191,7 @@ class ScreenViewActivity : ComponentActivity(), SurfaceHolder.Callback {
 
     /** Se elige en vertical y con la barra de Android; el PC se ve apaisado y a pantalla completa. */
     private fun wide(on: Boolean) {
+        window.setBackgroundDrawable(ColorDrawable(if (on) Color.BLACK else getColor(R.color.boya_bg)))   // con la pantalla del PC, la franja de la cámara en negro
         requestedOrientation = if (on) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT
         val ic = WindowInsetsControllerCompat(window, window.decorView)
         ic.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
@@ -408,7 +421,7 @@ class ScreenViewActivity : ComponentActivity(), SurfaceHolder.Callback {
                 val code = t?.up?.connect(t.host, t.port, t.sealed) ?: 0
                 if (t == null || code != 101) { t?.up?.close(); throw IOException("HTTP $code") }
                 lateinit var l: ControlLink
-                l = ControlLink(t.up) { e -> runOnUiThread { if (e == ControlLink.ON) { if (running) { closeBtn.visibility = View.GONE; overlay.start(l) } else l.stop() } else overlay.event(e) } }
+                l = ControlLink(t.up) { e -> runOnUiThread { if (e == ControlLink.ON) { if (running) { closeBtn.visibility = View.GONE; overlay.start(l, ext) } else l.stop() } else overlay.event(e) } }
                 l.start()
             } catch (e: Exception) {
                 runOnUiThread { Toast.makeText(this, "No se pudo empezar a controlar. Sigues viendo la pantalla.", Toast.LENGTH_LONG).show() }

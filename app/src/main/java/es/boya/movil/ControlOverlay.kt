@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.Context
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -14,6 +15,7 @@ import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
@@ -23,6 +25,8 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 
 /** Todo lo que se ve y se toca al controlar el PC: gestos sobre la imagen, barra lateral y teclas de PC encima del teclado. */
 @SuppressLint("ViewConstructor", "ClickableViewAccessibility")
@@ -31,6 +35,8 @@ class ControlOverlay(private val act: Activity, private val root: FrameLayout, p
     private val main = Handler(Looper.getMainLooper())
     private var link: ControlLink? = null
     private var paused = false
+    private var ext = false            // el móvil es otra pantalla del PC: lo normal es usar los dos a la vez
+    private var strip = 0              // ancho de la franja negra de la cámara donde está el punto; 0 si está sobre la imagen
     private var active = true          // false: los toques solo mueven y amplían la imagen
     private var lastToast = 0L
 
@@ -73,22 +79,41 @@ class ControlOverlay(private val act: Activity, private val root: FrameLayout, p
         root.addView(pad, full)
         buildBar()
         buildKeys()
-        dot.background = circle(Color.parseColor("#FF4D5E"))
-        val d = FrameLayout.LayoutParams((14 * dp).toInt(), (14 * dp).toInt())
-        d.gravity = Gravity.TOP or Gravity.START
-        d.setMargins((16 * dp).toInt(), (16 * dp).toInt(), 0, 0)
-        root.addView(dot, d)
+        place()
         show(false)
     }
 
+    /** El punto de estado: rojo si el móvil manda, naranja si alguien usa el PC. */
+    private fun paintDot() {
+        val c = circle(Color.parseColor(if (paused) "#FFB547" else "#FF4D5E"))
+        dot.background = if (strip > 0) InsetDrawable(c, ((strip - 14 * dp) / 2).toInt().coerceAtLeast(0)) else c
+    }
+
+    /** Pone el punto en su sitio. Al ampliar, la imagen llega hasta el borde y lo taparía: va en la franja negra de la cámara, si la hay. Se repite al girar el móvil. */
+    fun place() {
+        val i = if (ext) ViewCompat.getRootWindowInsets(root)?.getInsets(WindowInsetsCompat.Type.displayCutout()) else null
+        val left = i?.left ?: 0
+        val right = i?.right ?: 0
+        val s = maxOf(left, right).let { if (it >= 14 * dp) it else 0 }
+        val lp = if (s > 0) FrameLayout.LayoutParams(s, s) else FrameLayout.LayoutParams((14 * dp).toInt(), (14 * dp).toInt())
+        lp.gravity = Gravity.TOP or (if (s > 0 && right > left) Gravity.RIGHT else Gravity.LEFT)
+        if (s > 0) lp.setMargins(0, (23 * dp - s / 2f).toInt().coerceAtLeast(0), 0, 0) else lp.setMargins((16 * dp).toInt(), (16 * dp).toInt(), 0, 0)
+        val home = if (s > 0) act.window.decorView as FrameLayout else root   // la franja queda fuera de root, pero dentro de la ventana
+        if (dot.parent !== home) { (dot.parent as? ViewGroup)?.removeView(dot); home.addView(dot, lp) } else dot.layoutParams = lp
+        strip = s
+        paintDot()
+    }
+
     // ---------- empezar y terminar ----------
-    fun start(l: ControlLink) {
+    fun start(l: ControlLink, extended: Boolean) {
         link = l
+        ext = extended
         val p = ScreenPrefs(act)
         mouse.speed = p.speed
         mouse.inertia = p.inertia
         mouse.holdMs = p.hold.toLong()
         paused = false
+        place()
         active = true
         zoom = 1f; tx = 0f; ty = 0f; shift = 0f
         apply()
@@ -119,8 +144,8 @@ class ControlOverlay(private val act: Activity, private val root: FrameLayout, p
     fun event(t: Int) {
         when (t) {
             ControlLink.OFF -> if (link != null) { stop(); toast("El control ha terminado.", true) }
-            ControlLink.PAUSED -> { mouse.stopFling(); paused = true; dot.background = circle(Color.parseColor("#FFB547")); toast("Alguien está usando el PC: en pausa.") }
-            ControlLink.FREE -> { paused = false; dot.background = circle(Color.parseColor("#FF4D5E")) }
+            ControlLink.PAUSED -> { mouse.stopFling(); paused = true; paintDot(); if (!ext) toast("Alguien está usando el PC: en pausa.") }
+            ControlLink.FREE -> { paused = false; paintDot() }
             ControlLink.IS_BOYA -> toast("Boya no se puede manejar desde el móvil.")
             ControlLink.DENIED -> toast("Windows no deja tocar esa ventana (es de administrador).")
         }

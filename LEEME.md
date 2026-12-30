@@ -4,6 +4,8 @@ App de Android que manda los avisos del móvil a la isla de **Boya** (en tu PC),
 
 > Aviso honesto: este proyecto está escrito pero **no se ha podido compilar ni probar en un móvil** donde se creó. El protocolo y el cifrado sí están probados contra el receptor de Boya (con un cliente Java equivalente). Si la compilación de GitHub da algún error la primera vez, pásaselo a Claude tal cual.
 
+**Versión 1.27.1**: al ampliar ya no sale el aviso «Alguien está usando el PC» cada vez que mueves el ratón del PC, y el punto de estado va en la franja negra de la cámara, sin tapar las ventanas.
+
 **Versión 1.27.0** (necesita Boya 0.46 en el PC): en «Ver el PC» se elige entre **Duplicar** (lo de siempre) y **Ampliar**: el móvil es una segunda pantalla del PC, con su forma, a la izquierda o a la derecha y con la letra al tamaño que quieras. Hay que instalar antes un monitor virtual en el PC, una sola vez; si falta, la app lo dice. Incluye una guía por si el PC se queda en negro.
 
 **Versión 1.26.0** (necesita Boya 0.45 en el PC): en «Ajustes del PC», junto al volumen, se ve **por dónde suena el PC** (altavoces, barra de sonido, auriculares…) y al tocarlo se elige otra salida.

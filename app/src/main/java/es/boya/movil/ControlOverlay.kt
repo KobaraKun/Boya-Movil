@@ -32,7 +32,7 @@ import androidx.core.view.WindowInsetsCompat
 
 /** Todo lo que se ve y se toca al controlar el PC: gestos sobre la imagen, isla de botones y teclas de PC encima del teclado. */
 @SuppressLint("ViewConstructor", "ClickableViewAccessibility")
-class ControlOverlay(private val act: Activity, private val root: FrameLayout, private val surface: View, private val onEnd: () -> Unit) {
+class ControlOverlay(private val act: Activity, private val root: FrameLayout, private val surface: View, private val onEnd: () -> Unit, private val onAgain: () -> Unit, private val onExit: () -> Unit) {
     private val dp = act.resources.displayMetrics.density
     private val main = Handler(Looper.getMainLooper())
     private var link: ControlLink? = null
@@ -66,6 +66,9 @@ class ControlOverlay(private val act: Activity, private val root: FrameLayout, p
     private val on = HashSet<Int>()
     private lateinit var modeBtn: ImageView
     private lateinit var otherBtn: View
+    private lateinit var exitBtn: View
+    private var watching = false       // se ve el PC sin controlarlo: solo está la pastillita, con «Controlar» y «Salir»
+    private var canAsk = false         // viendo, se puede pedir el control
     private var many = false           // el PC tiene otra pantalla a la que mandar la ventana
 
     private val holdRun: Runnable = Runnable { mouse.timer() }
@@ -90,7 +93,7 @@ class ControlOverlay(private val act: Activity, private val root: FrameLayout, p
         place()
         show(false)
         // la imagen puede encajar en su sitio después de empezar
-        surface.addOnLayoutChangeListener { _, l, _, _, _, was, _, _, _ -> if (l != was) root.post { if (link != null) place() } }
+        surface.addOnLayoutChangeListener { _, l, _, _, _, was, _, _, _ -> if (l != was) root.post { if (visible) place() } }
     }
 
     /** El punto de estado: rojo si el móvil manda, naranja si alguien usa el PC. */
@@ -143,6 +146,7 @@ class ControlOverlay(private val act: Activity, private val root: FrameLayout, p
     // ---------- empezar y terminar ----------
     fun start(l: ControlLink, extended: Boolean, screens: Int) {
         link = l
+        watching = false
         many = extended || screens > 1
         ext = extended
         val p = ScreenPrefs(act)
@@ -174,7 +178,22 @@ class ControlOverlay(private val act: Activity, private val root: FrameLayout, p
         onEnd()
     }
 
+    /** Viendo el PC sin controlarlo: la misma pastillita, con una fila de dos botones. */
+    fun watch(extended: Boolean, ask: Boolean) {
+        if (link != null) return
+        ext = extended
+        canAsk = ask
+        watching = true
+        place()
+        show(false)
+        pill.visibility = View.VISIBLE
+        modeBtn.background = round(Color.parseColor("#7C5CFF"), 14f)
+    }
+
+    fun hide() { watching = false; if (link == null) show(false) }
+
     val running: Boolean get() = link != null
+    val visible: Boolean get() = link != null || watching
 
     fun event(t: Int) {
         when (t) {
@@ -406,7 +425,11 @@ class ControlOverlay(private val act: Activity, private val root: FrameLayout, p
     private fun openRow() {
         scrim.visibility = View.VISIBLE
         pill.visibility = View.INVISIBLE
-        otherBtn.visibility = if (many) View.VISIBLE else View.GONE
+        val all = row.getChildAt(0) as ViewGroup
+        for (i in 0 until all.childCount) {
+            val b = all.getChildAt(i)
+            b.visibility = if (if (watching) b === exitBtn || (canAsk && b === modeBtn.parent) else b !== otherBtn || many) View.VISIBLE else View.GONE
+        }
         row.animate().cancel()
         row.visibility = View.VISIBLE
         row.post { row.pivotX = row.width / 2f; row.pivotY = 0f }
@@ -418,15 +441,15 @@ class ControlOverlay(private val act: Activity, private val root: FrameLayout, p
 
     private fun closeRow() {
         scrim.visibility = View.GONE
-        if (link != null) pill.visibility = View.VISIBLE
+        if (visible) pill.visibility = View.VISIBLE
         row.animate().cancel()
         row.animate().alpha(0f).scaleX(0.5f).scaleY(0.4f).setDuration(130).withEndAction { row.visibility = View.GONE }.start()
     }
 
     /** Un toque corto en la pastillita la abre. Si se arrastra desde ella, el arrastre es para lo que hay debajo (la barra de título de una ventana). */
     private fun pillTouch(e: MotionEvent): Boolean {
-        // de pie está fuera de la imagen: solo se toca
-        if (side) {
+        // de pie está fuera de la imagen, y sin control no hay nada que arrastrar: solo se toca
+        if (side || watching) {
             if ((e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == 212) && e.x >= 0 && e.y >= 0 && e.x < pill.width && e.y < pill.height) pill.performClick()
             return true
         }
@@ -489,7 +512,10 @@ class ControlOverlay(private val act: Activity, private val root: FrameLayout, p
             return v
         }
         val gray = "#2F2F3C"
-        modeBtn = add(R.drawable.ic_ctl_mouse, "Controlar", "#7C5CFF") { active = !active; mouse.cancel(); paintMode(); toast(if (active) "Los toques van al PC." else "Solo mirar: los toques mueven la imagen.", true) }.getChildAt(0) as ImageView
+        modeBtn = add(R.drawable.ic_ctl_mouse, "Controlar", "#7C5CFF") {
+            if (watching) onAgain()
+            else { active = !active; mouse.cancel(); paintMode(); toast(if (active) "Los toques van al PC." else "Solo mirar: los toques mueven la imagen.", true) }
+        }.getChildAt(0) as ImageView
         add(R.drawable.ic_ctl_keyboard, "Teclado", gray) { showKeyboard() }
         add(R.drawable.ic_ctl_copy, "Copiar", gray) { link?.combo(listOf(ControlLink.CTRL), 'C'.code) }
         add(R.drawable.ic_ctl_paste, "Pegar", gray) { link?.combo(listOf(ControlLink.CTRL), 'V'.code) }
@@ -499,7 +525,7 @@ class ControlOverlay(private val act: Activity, private val root: FrameLayout, p
         add(R.drawable.ic_ctl_windows, "Ventanas", gray) { link?.combo(listOf(ControlLink.WIN), ControlLink.TAB) }
         add(R.drawable.ic_ctl_desktop, "Escritorio", gray) { link?.combo(listOf(ControlLink.WIN), 'D'.code) }
         otherBtn = add(R.drawable.ic_ctl_screen, "Otra pantalla", gray) { link?.combo(listOf(ControlLink.WIN, ControlLink.SHIFT), ControlLink.RIGHT) }
-        add(R.drawable.ic_ctl_close, "Salir", "#D92F42") { stop() }
+        exitBtn = add(R.drawable.ic_ctl_close, "Salir", "#D92F42") { onExit() }
         // si no caben (letra muy grande, móvil estrecho), la fila se desliza
         row.isHorizontalScrollBarEnabled = false
         row.background = round(Color.parseColor("#F2181821"), 24f).also { it.setStroke(1, Color.parseColor("#3A3A48")) }

@@ -4,7 +4,7 @@ App de Android que manda los avisos del móvil a la isla de **Boya** (en tu PC),
 
 > Aviso honesto: este proyecto está escrito pero **no se ha podido compilar ni probar en un móvil** donde se creó. El protocolo y el cifrado sí están probados contra el receptor de Boya (con un cliente Java equivalente). Si la compilación de GitHub da algún error la primera vez, pásaselo a Claude tal cual.
 
-**Versión 1.28.2**: al duplicar la pantalla del PC, la pastillita de los botones ya no tapa la isla del PC: se pone de pie en la franja negra del lado, debajo del punto rojo.
+**Versión 1.28.2**: al duplicar la pantalla del PC, la pastillita de los botones ya no tapa la isla del PC: se pone de pie en la franja negra del lado, debajo del punto rojo. **Salir** cierra todo de una vez. Y si solo estás viendo el PC, en lugar del botón gris «Cerrar» está la misma pastillita con **Controlar** (el PC vuelve a pedir permiso) y **Salir**.
 
 **Versión 1.28.1**: al controlar el PC, deslizar el dedo por la barra de título de arriba mueve la ventana, no solo desde la pastillita. Con Boya 0.48 en el PC, **Inicio** se abre en el móvil cuando es la segunda pantalla.
 

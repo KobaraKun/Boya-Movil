@@ -46,6 +46,7 @@ class ControlOverlay(private val act: Activity, private val root: FrameLayout, p
     private var zoom = 1f
     private var tx = 0f
     private var ty = 0f
+    private var ime = 0                // lo que ocupa el teclado del móvil
     private var shift = 0f             // lo que sube la imagen para que el teclado no tape lo que se escribe
     private var lastY = 0f
     private val settleRun: Runnable = object : Runnable { override fun run() { if (settling) { settling = settle(); if (settling) pad.postOnAnimation(this) } } }
@@ -54,6 +55,9 @@ class ControlOverlay(private val act: Activity, private val root: FrameLayout, p
     private val pad = Pad(act)
     private val catcher = Catcher(act)
     private val pill = FrameLayout(act)
+    private val shape = LinearLayout(act)
+    private val line = View(act)
+    private var side = false           // la pastillita está de pie en la franja negra del lado
     private val scrim = View(act)
     private val row = HorizontalScrollView(act)
     private val keys = LinearLayout(act)
@@ -85,6 +89,8 @@ class ControlOverlay(private val act: Activity, private val root: FrameLayout, p
         buildKeys()
         place()
         show(false)
+        // la imagen puede encajar en su sitio después de empezar
+        surface.addOnLayoutChangeListener { _, l, _, _, _, was, _, _, _ -> if (l != was) root.post { if (link != null) place() } }
     }
 
     /** El punto de estado: rojo si el móvil manda, naranja si alguien usa el PC. */
@@ -106,6 +112,32 @@ class ControlOverlay(private val act: Activity, private val root: FrameLayout, p
         if (dot.parent !== home) { (dot.parent as? ViewGroup)?.removeView(dot); home.addView(dot, lp) } else dot.layoutParams = lp
         strip = s
         paintDot()
+        placePill()
+    }
+
+    /** Al duplicar, arriba en el centro está la isla del PC y la pastillita la taparía: va de pie en la franja negra del lado, debajo del punto. Si no hay franja, arriba. */
+    private fun placePill() {
+        side = !ext && surface.left >= 46 * dp
+        val long = (92 * dp).toInt()
+        val thin = (15 * dp).toInt()
+        line.layoutParams = if (side) LinearLayout.LayoutParams((4 * dp).toInt(), (36 * dp).toInt()) else LinearLayout.LayoutParams((36 * dp).toInt(), (4 * dp).toInt())
+        val sp = if (side) FrameLayout.LayoutParams(thin, long) else FrameLayout.LayoutParams(long, thin)
+        sp.gravity = if (side) Gravity.CENTER else Gravity.TOP or Gravity.CENTER_HORIZONTAL
+        if (!side) sp.setMargins(0, (4 * dp).toInt(), 0, 0)
+        shape.layoutParams = sp
+        // de pie, 46 dp de ancho para el dedo: el centro queda a 23 dp, como el del punto
+        val pp = if (side) FrameLayout.LayoutParams((46 * dp).toInt(), (104 * dp).toInt()) else FrameLayout.LayoutParams((104 * dp).toInt(), (25 * dp).toInt())
+        pp.gravity = if (side) Gravity.LEFT or Gravity.CENTER_VERTICAL else Gravity.TOP or Gravity.CENTER_HORIZONTAL
+        pill.layoutParams = pp
+        liftPill()
+    }
+
+    /** De pie y con el teclado abierto, sube lo justo para que no la tape, sin llegar al punto. */
+    private fun liftPill() {
+        val h = 104 * dp
+        val top = (root.height - h) / 2
+        val free = root.height - ime - 44 * dp
+        pill.translationY = if (side && ime > 0) (minOf(top, maxOf(34 * dp, free - h)) - top) else 0f
     }
 
     // ---------- empezar y terminar ----------
@@ -130,6 +162,7 @@ class ControlOverlay(private val act: Activity, private val root: FrameLayout, p
     fun stop() {
         val l = link ?: return
         link = null
+        ime = 0
         mouse.cancel()
         settling = false
         l.stop()
@@ -157,6 +190,8 @@ class ControlOverlay(private val act: Activity, private val root: FrameLayout, p
     fun keyboard(ime: Int) {
         if (link == null) return
         val open = ime > 0
+        this.ime = ime
+        liftPill()
         keys.visibility = if (open) View.VISIBLE else View.GONE
         if (!open) clearMods()
         (keys.layoutParams as FrameLayout.LayoutParams).let { it.bottomMargin = ime; keys.layoutParams = it }
@@ -390,6 +425,11 @@ class ControlOverlay(private val act: Activity, private val root: FrameLayout, p
 
     /** Un toque corto en la pastillita la abre. Si se arrastra desde ella, el arrastre es para lo que hay debajo (la barra de título de una ventana). */
     private fun pillTouch(e: MotionEvent): Boolean {
+        // de pie está fuera de la imagen: solo se toca
+        if (side) {
+            if ((e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == 212) && e.x >= 0 && e.y >= 0 && e.x < pill.width && e.y < pill.height) pill.performClick()
+            return true
+        }
         val x = pill.left + e.x
         val y = pill.top + e.y
         when (e.actionMasked) {
@@ -403,22 +443,15 @@ class ControlOverlay(private val act: Activity, private val root: FrameLayout, p
 
     private fun buildIsland() {
         // cerrada: se ve de 92 x 15 dp, y se puede tocar un poco alrededor
-        val shape = LinearLayout(act)
         shape.gravity = Gravity.CENTER
         shape.background = round(Color.parseColor("#E60C0C11"), 8f).also { it.setStroke(1, Color.parseColor("#3A3A48")) }
-        val line = View(act)
         line.background = round(Color.parseColor("#8F7BFF"), 2f)
-        shape.addView(line, LinearLayout.LayoutParams((36 * dp).toInt(), (4 * dp).toInt()))
-        val sp = FrameLayout.LayoutParams((92 * dp).toInt(), (15 * dp).toInt())
-        sp.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-        sp.setMargins(0, (4 * dp).toInt(), 0, 0)
-        pill.addView(shape, sp)
+        shape.addView(line)
+        pill.addView(shape)
         pill.contentDescription = "Botones"
         pill.setOnClickListener { openRow() }
         pill.setOnTouchListener { _, e -> pillTouch(e) }
-        val pp = FrameLayout.LayoutParams((104 * dp).toInt(), (25 * dp).toInt())
-        pp.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-        root.addView(pill, pp)
+        root.addView(pill)
 
         // abierta: tocar fuera la cierra, y ese toque no llega al PC
         scrim.setOnTouchListener { _, e ->

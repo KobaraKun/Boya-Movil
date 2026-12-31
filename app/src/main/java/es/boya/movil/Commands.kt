@@ -30,9 +30,11 @@ object Commands {
                         .setAutoCancel(true)
                         .setTimeoutAfter(2 * 60 * 1000L))
                 }
+                "media" -> if (Widgets.follows(Store(ctx), pcId)) Widgets.push(ctx)
                 "dismiss" -> BoyaListener.dismiss(o.optString("nid"))
                 "reply" -> BoyaListener.reply(ctx, o.optString("nid"), o.optString("text").take(500))
                 "alert" -> {
+                    if (o.optString("kind") == "power" && Widgets.follows(Store(ctx), pcId)) Widgets.gone(ctx)
                     val title = o.optString("title").take(60)
                     if (title.isNotBlank()) {
                         val app = ctx.applicationContext

@@ -15,6 +15,7 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Shader
+import android.os.PowerManager
 import android.util.Base64
 import android.view.View
 import android.widget.RemoteViews
@@ -24,6 +25,7 @@ import java.text.DateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** Pide los datos al PC una sola vez para todos los widgets puestos y los pinta. Usa el mismo enlace cifrado que la app. */
 object Widgets {
@@ -49,9 +51,9 @@ object Widgets {
     private val MUSIC = listOf(PcWidget::class.java to false, PcWidgetB::class.java to true)
     private val STATS = listOf(PcStatsWidget::class.java to false, PcStatsWidgetB::class.java to true)
 
-    private fun musicLayout(s: WidgetSize, b: Boolean) = when (s) {
+    private fun musicLayout(s: WidgetSize, b: Boolean, h: Int) = when (s) {
         WidgetSize.ROW -> if (b) R.layout.widget_pc_row_b else R.layout.widget_pc_row
-        WidgetSize.SMALL -> R.layout.widget_pc_small
+        WidgetSize.SMALL -> if (h < 290) R.layout.widget_pc_small else if (b) R.layout.widget_pc_tall_b else R.layout.widget_pc_tall
         WidgetSize.MID -> if (b) R.layout.widget_pc_b else R.layout.widget_pc
         WidgetSize.BIG -> if (b) R.layout.widget_pc_big_b else R.layout.widget_pc_big
     }
@@ -71,16 +73,48 @@ object Widgets {
     private fun tap(ctx: Context, action: String, req: Int): PendingIntent =
         PendingIntent.getBroadcast(ctx, req, Intent(ctx, PcWidget::class.java).setAction(action), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
+    fun any(ctx: Context): Boolean = (MUSIC + STATS).any { ids(ctx, it.first).isNotEmpty() }
+
+    /** Los widgets enseñan solo el PC activo. */
+    fun follows(store: Store, pcId: String): Boolean {
+        val l = store.pcs
+        return pcId.isEmpty() || (l.firstOrNull { it.id == store.activeId } ?: l.firstOrNull())?.id == pcId
+    }
+
+    private val waiting = AtomicBoolean(false)
+    @Volatile private var goneAt = 0L   // al suspenderse, el PC aún contesta un momento: no hay que volver a darlo por encendido
+
+    /** Algo ha cambiado en el PC. Con la pantalla apagada no se hace nada: al desbloquear ya se ponen al día. */
+    fun push(ctx: Context) {
+        val app = ctx.applicationContext
+        val on = (app.getSystemService(Context.POWER_SERVICE) as? PowerManager)?.isInteractive ?: true
+        if (!on || System.currentTimeMillis() - goneAt < 20_000 || !any(app) || !waiting.compareAndSet(false, true)) return
+        exec.execute { waiting.set(false) }   // lo que llegue desde ahora es un cambio nuevo
+        sync(app, null, false, force = true)
+    }
+
+    /** El PC avisa de que se suspende o se apaga. */
+    fun gone(ctx: Context) {
+        val app = ctx.applicationContext
+        goneAt = System.currentTimeMillis()
+        exec.execute {
+            if (!any(app)) return@execute
+            Store(app).setWidget(OFFLINE, "")
+            lastSync = System.currentTimeMillis()
+            paint(app)
+        }
+    }
+
     /**
      * Manda la acción (si la hay), pide el estado y repinta, todo en segundo plano. `user`: lo ha tocado alguien.
-     * `volume`: lo que hay que subir o bajar el volumen. `woke`: se acaba de desbloquear el móvil.
+     * `volume`: lo que hay que subir o bajar el volumen. `woke`: se acaba de desbloquear el móvil. `force`: aunque se acabe de preguntar.
      */
-    fun sync(ctx: Context, action: String?, user: Boolean, pending: BroadcastReceiver.PendingResult? = null, volume: Double = 0.0, woke: Boolean = false) {
+    fun sync(ctx: Context, action: String?, user: Boolean, pending: BroadcastReceiver.PendingResult? = null, volume: Double = 0.0, woke: Boolean = false, force: Boolean = false) {
         val app = ctx.applicationContext
         exec.execute {
             try {
                 // Android avisa a cada tipo de widget por separado: con una pregunta basta para todos
-                if (!user && System.currentTimeMillis() - lastSync < 5000) return@execute
+                if (!user && !force && System.currentTimeMillis() - lastSync < 5000) return@execute
                 val music = MUSIC.any { ids(app, it.first).isNotEmpty() }
                 val stats = STATS.any { ids(app, it.first).isNotEmpty() }
                 if (!music && !stats) return@execute
@@ -244,7 +278,7 @@ object Widgets {
                 val w = o?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0) ?: 0
                 val h = o?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0) ?: 0
                 val size = WidgetSize.of(w, h)
-                val rv = RemoteViews(app.packageName, if (music) musicLayout(size, b) else statsLayout(size, b, h))
+                val rv = RemoteViews(app.packageName, if (music) musicLayout(size, b, h) else statsLayout(size, b, h))
                 rv.setViewVisibility(R.id.w_on, if (on) View.VISIBLE else View.GONE)
                 rv.setViewVisibility(R.id.w_off, if (on) View.GONE else View.VISIBLE)
                 if (!on) off(app, rv, store, busy, size, w)
@@ -280,14 +314,15 @@ object Widgets {
         val name = st.optString("title", "").ifBlank { st.optString("artist", "") }
         val playing = st.optBoolean("has", false) && st.optBoolean("playing", false)
         val has = playing || (st.optBoolean("has", false) && name.isNotBlank())   // en pausa y sin título: un reproductor que ya no tiene nada
-        if (size == WidgetSize.MID || size == WidgetSize.BIG) rv.setTextViewText(R.id.w_status, if (playing) "Sonando en el PC" else if (has) "En pausa en el PC" else "Música del PC")
-        rv.setTextViewText(R.id.w_title, if (has) name.ifBlank { "Sonando" } else if (size == WidgetSize.SMALL) "Sin música" else "Nada sonando")
+        val tall = size == WidgetSize.SMALL && h >= 290   // estrecho y alto: la portada entera arriba y los botones abajo
+        if (size == WidgetSize.MID || size == WidgetSize.BIG || tall) rv.setTextViewText(R.id.w_status, if (playing) "Sonando en el PC" else if (has) "En pausa en el PC" else "Música del PC")
+        rv.setTextViewText(R.id.w_title, if (has) name.ifBlank { "Sonando" } else if (size == WidgetSize.SMALL && !tall) "Sin música" else "Nada sonando")
         val who = if (has && st.optString("title", "").isNotBlank()) st.optString("artist", "") else ""
         rv.setTextViewText(R.id.w_artist, who)
         show(rv, R.id.w_artist, who.isNotBlank())
         loadArt(ctx, Store(ctx))
         val a = if (has && artKey == st.optString("artKey", "")) art else null
-        if (size == WidgetSize.SMALL) {
+        if (size == WidgetSize.SMALL && !tall) {
             rv.setImageViewBitmap(R.id.w_cover, cover(a, w.coerceAtLeast(110), if (h > 0) h else 180, ctx.resources.displayMetrics.density))
             show(rv, R.id.w_note, a == null)
         } else if (a != null) {
@@ -300,15 +335,17 @@ object Widgets {
         if (size != WidgetSize.ROW) rv.setOnClickPendingIntent(R.id.w_prev, tap(ctx, ACT_PREV, 1))
         when (size) {
             WidgetSize.ROW -> { show(rv, R.id.w_text, w == 0 || w >= 200); show(rv, R.id.w_next, w == 0 || w >= 280) }   // en dos huecos solo caben la portada y el botón
-            WidgetSize.SMALL -> { show(rv, R.id.w_prev, w >= 240); show(rv, R.id.w_next, w >= 200) }
+            WidgetSize.SMALL -> if (tall) { volume(ctx, rv, st, ""); show(rv, R.id.w_volrow, h >= 370) } else { show(rv, R.id.w_prev, w >= 240); show(rv, R.id.w_next, w >= 200) }
             WidgetSize.MID -> if (!b) rv.setInt(R.id.w_title, "setMaxLines", if (h in 1 until 165) 1 else 2)   // dos líneas solo si es alto; si no, pisaría los botones
-            WidgetSize.BIG -> {
-                val v = st.optDouble("vol", -1.0)
-                rv.setTextViewText(R.id.w_vol, if (v < 0) "" else if (st.optBoolean("mute", false)) "Silenciado" else "Volumen ${Math.round(v * 100)} %")
-                rv.setOnClickPendingIntent(R.id.w_minus, tap(ctx, ACT_MINUS, 5))
-                rv.setOnClickPendingIntent(R.id.w_plus, tap(ctx, ACT_PLUS, 6))
-            }
+            WidgetSize.BIG -> volume(ctx, rv, st, "Volumen ")
         }
+    }
+
+    private fun volume(ctx: Context, rv: RemoteViews, st: JSONObject, label: String) {
+        val v = st.optDouble("vol", -1.0)
+        rv.setTextViewText(R.id.w_vol, if (v < 0) "" else if (st.optBoolean("mute", false)) (if (label.isEmpty()) "Silencio" else "Silenciado") else "$label${Math.round(v * 100)} %")
+        rv.setOnClickPendingIntent(R.id.w_minus, tap(ctx, ACT_MINUS, 5))
+        rv.setOnClickPendingIntent(R.id.w_plus, tap(ctx, ACT_PLUS, 6))
     }
 
     private fun stats(ctx: Context, rv: RemoteViews, store: Store, st: JSONObject, size: WidgetSize, bars: Boolean, w: Int, h: Int) {

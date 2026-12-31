@@ -4,6 +4,8 @@ App de Android que manda los avisos del móvil a la isla de **Boya** (en tu PC),
 
 > Aviso honesto: este proyecto está escrito pero **no se ha podido compilar ni probar en un móvil** donde se creó. El protocolo y el cifrado sí están probados contra el receptor de Boya (con un cliente Java equivalente). Si la compilación de GitHub da algún error la primera vez, pásaselo a Claude tal cual.
 
+**Versión 1.29.1** (con Boya 0.48.2 en el PC): los widgets se ponen al día solos al cambiar de canción, de portada o al pausar (con el móvil encendido y desbloqueado o en la pantalla de bloqueo), y al suspenderse o volver el PC. Ya no se quedan con la portada de otra canción. El de Música estrecho y alto enseña la portada entera, con los botones y el volumen debajo.
+
 **Versión 1.29.0**: los widgets cambian de forma según el tamaño que les des. Se pueden dejar en una **fila** o en un cuadro **pequeño**, y al estirarlos salen más datos (Equipo: GHz, memoria total, internet y respuesta) o la portada grande con botones de **volumen** (Música). Además, el procesador ya no sale con una raya, y se ponen al día al desbloquear el móvil (con el envío de avisos activado).
 
 **Versión 1.28.2**: al duplicar la pantalla del PC, la pastillita de los botones ya no tapa la isla del PC: se pone de pie en la franja negra del lado, debajo del punto rojo. **Salir** cierra todo de una vez. Y si solo estás viendo el PC, en lugar del botón gris «Cerrar» está la misma pastillita con **Controlar** (el PC vuelve a pedir permiso) y **Salir**.

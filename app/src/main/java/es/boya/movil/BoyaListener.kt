@@ -2,9 +2,11 @@ package es.boya.movil
 
 import android.app.Notification
 import android.app.RemoteInput
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.os.Build
 import android.os.Bundle
 import android.service.notification.NotificationListenerService
@@ -16,10 +18,28 @@ class BoyaListener : NotificationListenerService() {
 
     private val last = HashMap<String, String>()
 
+    // al desbloquear el móvil, los widgets se ponen al día (Android solo los actualiza cada media hora)
+    private var unlock: BroadcastReceiver? = null
+
     override fun onListenerConnected() {
         instance = this
         Poller.start(this)
+        if (unlock == null) {
+            val r = object : BroadcastReceiver() {
+                override fun onReceive(ctx: Context, intent: Intent) { if (intent.action == Intent.ACTION_USER_PRESENT) Widgets.sync(ctx, null, false, woke = true) }
+            }
+            registerReceiver(r, IntentFilter(Intent.ACTION_USER_PRESENT))
+            unlock = r
+        }
     }
+
+    private fun forget() {
+        val r = unlock ?: return
+        unlock = null
+        try { unregisterReceiver(r) } catch (e: Exception) { }
+    }
+
+    override fun onDestroy() { forget(); super.onDestroy() }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         val store = Store(this)
@@ -65,6 +85,7 @@ class BoyaListener : NotificationListenerService() {
 
     override fun onListenerDisconnected() {
         if (instance === this) instance = null
+        forget()
         Poller.stop()
         // Samsung y otros pueden desconectar el servicio: pedimos que lo reconecten.
         if (Build.VERSION.SDK_INT >= 24) requestRebind(ComponentName(this, BoyaListener::class.java))

@@ -25,10 +25,11 @@ open class PcWidget : AppWidgetProvider() {
             Widgets.ACT_PLAY -> "playpause"
             Widgets.ACT_NEXT -> "next"
             Widgets.ACT_PREV -> "prev"
-            Widgets.ACT_REFRESH -> null
+            Widgets.ACT_REFRESH, Widgets.ACT_MINUS, Widgets.ACT_PLUS -> null
             else -> return
         }
-        Widgets.sync(ctx, act, true, goAsync())
+        val step = when (intent.action) { Widgets.ACT_MINUS -> -0.05; Widgets.ACT_PLUS -> 0.05; else -> 0.0 }
+        Widgets.sync(ctx, act, true, goAsync(), step)
     }
 }
 

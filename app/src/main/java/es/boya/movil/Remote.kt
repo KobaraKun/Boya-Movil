@@ -308,6 +308,12 @@ object Remote {
         return if (r.code == 200) r.json else null
     }
 
+    /** Sube o baja el volumen del PC desde un widget. Se pregunta antes cuánto hay: lo que sabe el widget puede ser de hace rato. */
+    fun widgetVolume(app: Context, step: Double) {
+        val now = widgetData(app, null, false, null)?.optJSONObject("state")?.optDouble("vol", -1.0) ?: -1.0
+        if (now >= 0) request(app, JSONObject().put("type", "act").put("act", "vol").put("arg", Math.round((now + step).coerceIn(0.0, 1.0) * 100) / 100.0))
+    }
+
     /** Pide el estado actual del PC. */
     fun refreshAct(ctx: Context) {
         val app = ctx.applicationContext

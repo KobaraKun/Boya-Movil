@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/s_root" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/widget_bg" android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingTop="16dp" android:paddingBottom="16dp">
+    <LinearLayout android:orientation="vertical" android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/w_on">
+        <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+            <ImageView android:layout_width="8dp" android:layout_height="8dp" android:contentDescription="@null" android:src="@drawable/widget_dot_ok" android:layout_marginEnd="8dp" />
+            <TextView android:ellipsize="end" android:includeFontPadding="false" android:text="Tu PC" android:textColor="#FFFFFFFF" android:textSize="13.5sp" android:textStyle="bold" android:singleLine="true" android:layout_width="0dp" android:layout_height="wrap_content" android:id="@+id/s_name" android:layout_weight="1" />
+            <TextView android:ellipsize="end" android:includeFontPadding="false" android:text="" android:textColor="#FFB4B4C6" android:textSize="12.5sp" android:singleLine="true" android:layout_width="wrap_content" android:layout_height="wrap_content" android:id="@+id/s_time" android:layout_marginStart="8dp" />
+            <ImageView android:layout_width="16dp" android:layout_height="16dp" android:contentDescription="@null" android:src="@drawable/ic_w_refresh" android:layout_marginStart="6dp" />
+        </LinearLayout>
+        <LinearLayout android:orientation="vertical" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="12dp">
+            <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+                <LinearLayout android:orientation="vertical" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/widget_card" android:paddingStart="13dp" android:paddingEnd="13dp" android:paddingTop="12dp" android:paddingBottom="12dp">
+                    <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+                        <FrameLayout android:layout_width="28dp" android:layout_height="28dp" android:background="@drawable/widget_chip_cpu">
+                            <ImageView android:layout_width="17dp" android:layout_height="17dp" android:contentDescription="@null" android:src="@drawable/ic_w_cpu" android:layout_gravity="center" />
+                        </FrameLayout>
+                        <TextView android:ellipsize="end" android:includeFontPadding="false" android:text="Procesador" android:textColor="#FFD5D5E2" android:textSize="13sp" android:singleLine="true" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="9dp" />
+                    </LinearLayout>
+                    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="10dp">
+                        <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="@null" android:id="@+id/r_cpu" android:scaleType="fitCenter" />
+                        <LinearLayout android:orientation="horizontal" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center" android:gravity="bottom">
+                            <TextView android:ellipsize="end" android:includeFontPadding="false" android:text="–" android:textColor="#FFFFFFFF" android:textSize="27sp" android:textStyle="bold" android:singleLine="true" android:layout_width="wrap_content" android:layout_height="wrap_content" android:id="@+id/s_cpu" />
+                            <TextView android:ellipsize="end" android:includeFontPadding="false" android:text="%" android:textColor="#FFB4B4C6" android:textSize="14sp" android:singleLine="true" android:layout_width="wrap_content" android:layout_height="wrap_content" android:id="@+id/u_cpu" android:layout_marginStart="3dp" android:layout_marginBottom="3dp" />
+                        </LinearLayout>
+                    </FrameLayout>
+                    <TextView android:ellipsize="end" android:includeFontPadding="false" android:text="" android:textColor="#FF9A9AAE" android:textSize="12sp" android:singleLine="true" android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/n_cpu" android:gravity="center" android:layout_marginTop="9dp" />
+                </LinearLayout>
+                <LinearLayout android:orientation="vertical" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/widget_card" android:paddingStart="13dp" android:paddingEnd="13dp" android:paddingTop="12dp" android:paddingBottom="12dp" android:layout_marginStart="10dp">
+                    <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+                        <FrameLayout android:layout_width="28dp" android:layout_height="28dp" android:background="@drawable/widget_chip_ram">
+                            <ImageView android:layout_width="17dp" android:layout_height="17dp" android:contentDescription="@null" android:src="@drawable/ic_w_ram" android:layout_gravity="center" />
+                        </FrameLayout>
+                        <TextView android:ellipsize="end" android:includeFontPadding="false" android:text="Memoria" android:textColor="#FFD5D5E2" android:textSize="13sp" android:singleLine="true" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="9dp" />
+                    </LinearLayout>
+                    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="10dp">
+                        <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="@null" android:id="@+id/r_ram" android:scaleType="fitCenter" />
+                        <LinearLayout android:orientation="horizontal" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center" android:gravity="bottom">
+                            <TextView android:ellipsize="end" android:includeFontPadding="false" android:text="–" android:textColor="#FFFFFFFF" android:textSize="27sp" android:textStyle="bold" android:singleLine="true" android:layout_width="wrap_content" android:layout_height="wrap_content" android:id="@+id/s_ram" />
+                            <TextView android:ellipsize="end" android:includeFontPadding="false" android:text="%" android:textColor="#FFB4B4C6" android:textSize="14sp" android:singleLine="true" android:layout_width="wrap_content" android:layout_height="wrap_content" android:id="@+id/u_ram" android:layout_marginStart="3dp" android:layout_marginBottom="3dp" />
+                        </LinearLayout>
+                    </FrameLayout>
+                    <TextView android:ellipsize="end" android:includeFontPadding="false" android:text="" android:textColor="#FF9A9AAE" android:textSize="12sp" android:singleLine="true" android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/n_ram" android:gravity="center" android:layout_marginTop="9dp" />
+                </LinearLayout>
+            </LinearLayout>
+            <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="10dp">
+                <LinearLayout android:orientation="vertical" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/widget_card" android:paddingStart="13dp" android:paddingEnd="13dp" android:paddingTop="12dp" android:paddingBottom="12dp">
+                    <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+                        <FrameLayout android:layout_width="28dp" android:layout_height="28dp" android:background="@drawable/widget_chip_gpu">
+                            <ImageView android:layout_width="17dp" android:layout_height="17dp" android:contentDescription="@null" android:src="@drawable/ic_w_gpu" android:layout_gravity="center" />
+                        </FrameLayout>
+                        <TextView android:ellipsize="end" android:includeFontPadding="false" android:text="Gráfica" android:textColor="#FFD5D5E2" android:textSize="13sp" android:singleLine="true" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="9dp" />
+                    </LinearLayout>
+                    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="10dp">
+                        <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="@null" android:id="@+id/r_gpu" android:scaleType="fitCenter" />
+                        <LinearLayout android:orientation="horizontal" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center" android:gravity="bottom">
+                            <TextView android:ellipsize="end" android:includeFontPadding="false" android:text="–" android:textColor="#FFFFFFFF" android:textSize="27sp" android:textStyle="bold" android:singleLine="true" android:layout_width="wrap_content" android:layout_height="wrap_content" android:id="@+id/s_gpu" />
+                            <TextView android:ellipsize="end" android:includeFontPadding="false" android:text="%" android:textColor="#FFB4B4C6" android:textSize="14sp" android:singleLine="true" android:layout_width="wrap_content" android:layout_height="wrap_content" android:id="@+id/u_gpu" android:layout_marginStart="3dp" android:layout_marginBottom="3dp" />
+                        </LinearLayout>
+                    </FrameLayout>
+                    <TextView android:ellipsize="end" android:includeFontPadding="false" android:text="" android:textColor="#FF9A9AAE" android:textSize="12sp" android:singleLine="true" android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/n_gpu" android:gravity="center" android:layout_marginTop="9dp" />
+                </LinearLayout>
+                <LinearLayout android:orientation="vertical" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/widget_card" android:paddingStart="13dp" android:paddingEnd="13dp" android:paddingTop="12dp" android:paddingBottom="12dp" android:layout_marginStart="10dp">
+                    <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+                        <FrameLayout android:layout_width="28dp" android:layout_height="28dp" android:background="@drawable/widget_chip_bat">
+                            <ImageView android:layout_width="17dp" android:layout_height="17dp" android:contentDescription="@null" android:src="@drawable/ic_w_bat" android:layout_gravity="center" />
+                        </FrameLayout>
+                        <TextView android:ellipsize="end" android:includeFontPadding="false" android:text="Batería" android:textColor="#FFD5D5E2" android:textSize="13sp" android:singleLine="true" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="9dp" />
+                    </LinearLayout>
+                    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="10dp">
+                        <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="@null" android:id="@+id/r_bat" android:scaleType="fitCenter" />
+                        <LinearLayout android:orientation="horizontal" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center" android:gravity="bottom">
+                            <TextView android:ellipsize="end" android:includeFontPadding="false" android:text="–" android:textColor="#FFFFFFFF" android:textSize="27sp" android:textStyle="bold" android:singleLine="true" android:layout_width="wrap_content" android:layout_height="wrap_content" android:id="@+id/s_bat" />
+                            <TextView android:ellipsize="end" android:includeFontPadding="false" android:text="%" android:textColor="#FFB4B4C6" android:textSize="14sp" android:singleLine="true" android:layout_width="wrap_content" android:layout_height="wrap_content" android:id="@+id/u_bat" android:layout_marginStart="3dp" android:layout_marginBottom="3dp" />
+                        </LinearLayout>
+                    </FrameLayout>
+                    <TextView android:ellipsize="end" android:includeFontPadding="false" android:text="" android:textColor="#FF9A9AAE" android:textSize="12sp" android:singleLine="true" android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/n_bat" android:gravity="center" android:layout_marginTop="9dp" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+        <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/s_net" android:background="@drawable/widget_card" android:layout_marginTop="10dp" android:gravity="center_vertical" android:paddingTop="11dp" android:paddingBottom="11dp">
+            <LinearLayout android:orientation="horizontal" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center">
+                <ImageView android:layout_width="17dp" android:layout_height="17dp" android:contentDescription="@null" android:src="@drawable/ic_w_dn" />
+                <LinearLayout android:orientation="vertical" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="7dp">
+                    <LinearLayout android:orientation="horizontal" android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="bottom">
+                        <TextView android:ellipsize="end" android:includeFontPadding="false" android:text="–" android:textColor="#FFFFFFFF" android:textSize="14.5sp" android:textStyle="bold" android:singleLine="true" android:layout_width="wrap_content" android:layout_height="wrap_content" android:id="@+id/x_dn" />
+                        <TextView android:ellipsize="end" android:includeFontPadding="false" android:text="" android:textColor="#FF9A9AAE" android:textSize="11sp" android:singleLine="true" android:layout_width="wrap_content" android:layout_height="wrap_content" android:id="@+id/x_dn_u" android:layout_marginStart="3dp" />
+                    </LinearLayout>
+                    <TextView android:ellipsize="end" android:includeFontPadding="false" android:text="Bajada" android:textColor="#FF9A9AAE" android:textSize="11sp" android:singleLine="true" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" />
+                </LinearLayout>
+            </LinearLayout>
+            <LinearLayout android:orientation="horizontal" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center">
+                <ImageView android:layout_width="17dp" android:layout_height="17dp" android:contentDescription="@null" android:src="@drawable/ic_w_up" />
+                <LinearLayout android:orientation="vertical" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="7dp">
+                    <LinearLayout android:orientation="horizontal" android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="bottom">
+                        <TextView android:ellipsize="end" android:includeFontPadding="false" android:text="–" android:textColor="#FFFFFFFF" android:textSize="14.5sp" android:textStyle="bold" android:singleLine="true" android:layout_width="wrap_content" android:layout_height="wrap_content" android:id="@+id/x_up" />
+                        <TextView android:ellipsize="end" android:includeFontPadding="false" android:text="" android:textColor="#FF9A9AAE" android:textSize="11sp" android:singleLine="true" android:layout_width="wrap_content" android:layout_height="wrap_content" android:id="@+id/x_up_u" android:layout_marginStart="3dp" />
+                    </LinearLayout>
+                    <TextView android:ellipsize="end" android:includeFontPadding="false" android:text="Subida" android:textColor="#FF9A9AAE" android:textSize="11sp" android:singleLine="true" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" />
+                </LinearLayout>
+            </LinearLayout>
+            <LinearLayout android:orientation="horizontal" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center">
+                <ImageView android:layout_width="17dp" android:layout_height="17dp" android:contentDescription="@null" android:src="@drawable/ic_w_ping" />
+                <LinearLayout android:orientation="vertical" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="7dp">
+                    <LinearLayout android:orientation="horizontal" android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="bottom">
+                        <TextView android:ellipsize="end" android:includeFontPadding="false" android:text="–" android:textColor="#FFFFFFFF" android:textSize="14.5sp" android:textStyle="bold" android:singleLine="true" android:layout_width="wrap_content" android:layout_height="wrap_content" android:id="@+id/x_ping" />
+                        <TextView android:ellipsize="end" android:includeFontPadding="false" android:text="" android:textColor="#FF9A9AAE" android:textSize="11sp" android:singleLine="true" android:layout_width="wrap_content" android:layout_height="wrap_content" android:id="@+id/x_ping_u" android:layout_marginStart="3dp" />
+                    </LinearLayout>
+                    <TextView android:ellipsize="end" android:includeFontPadding="false" android:text="Respuesta" android:textColor="#FF9A9AAE" android:textSize="11sp" android:singleLine="true" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+    <LinearLayout android:orientation="vertical" android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/w_off" android:visibility="gone">
+        <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+            <ImageView android:layout_width="8dp" android:layout_height="8dp" android:contentDescription="@null" android:src="@drawable/widget_dot_off" android:layout_marginEnd="8dp" />
+            <TextView android:ellipsize="end" android:includeFontPadding="false" android:text="Boya" android:textColor="#FFFFFFFF" android:textSize="13.5sp" android:textStyle="bold" android:singleLine="true" android:layout_width="wrap_content" android:layout_height="wrap_content" android:id="@+id/o_name" />
+        </LinearLayout>
+        <LinearLayout android:orientation="vertical" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center">
+            <FrameLayout android:layout_width="64dp" android:layout_height="64dp" android:background="@drawable/widget_off_icon">
+                <ImageView android:layout_width="34dp" android:layout_height="34dp" android:contentDescription="@null" android:src="@drawable/ic_w_off" android:layout_gravity="center" />
+            </FrameLayout>
+            <TextView android:ellipsize="end" android:includeFontPadding="false" android:text="PC apagado o sin conexión" android:textColor="#FFFFFFFF" android:textSize="17sp" android:textStyle="bold" android:maxLines="2" android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/o_title" android:gravity="center" android:layout_marginTop="14dp" />
+            <TextView android:ellipsize="end" android:includeFontPadding="false" android:text="" android:textColor="#FFB4B4C6" android:textSize="13sp" android:maxLines="2" android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/o_sub" android:gravity="center" android:layout_marginTop="5dp" />
+        </LinearLayout>
+        <TextView android:ellipsize="end" android:includeFontPadding="false" android:text="Reintentar" android:textColor="#FF1A0F3D" android:textSize="13sp" android:textStyle="bold" android:singleLine="true" android:layout_width="match_parent" android:layout_height="42dp" android:id="@+id/o_go" android:background="@drawable/widget_go" android:gravity="center" />
+    </LinearLayout>
+</FrameLayout>

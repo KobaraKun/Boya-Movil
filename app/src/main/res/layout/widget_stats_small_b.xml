@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/s_root" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/widget_bg_b" android:paddingStart="14dp" android:paddingEnd="14dp" android:paddingTop="14dp" android:paddingBottom="14dp">
+    <LinearLayout android:orientation="vertical" android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/w_on">
+        <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center_vertical">
+            <FrameLayout android:layout_width="26dp" android:layout_height="26dp" android:background="@drawable/widget_chip_cpu">
+                <ImageView android:layout_width="16dp" android:layout_height="16dp" android:contentDescription="@null" android:src="@drawable/ic_w_cpu" android:layout_gravity="center" />
+            </FrameLayout>
+            <ProgressBar style="?android:attr/progressBarStyleHorizontal" android:id="@+id/p_cpu" android:layout_height="7dp" android:max="100" android:progress="0" android:progressDrawable="@drawable/widget_bar_cpu" android:layout_width="0dp" android:layout_weight="1" android:layout_marginStart="9dp" />
+            <TextView android:ellipsize="end" android:includeFontPadding="false" android:text="–" android:textColor="#FFFFFFFF" android:textSize="14sp" android:textStyle="bold" android:singleLine="true" android:layout_width="32dp" android:layout_height="wrap_content" android:id="@+id/s_cpu" android:gravity="end" />
+        </LinearLayout>
+        <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center_vertical">
+            <FrameLayout android:layout_width="26dp" android:layout_height="26dp" android:background="@drawable/widget_chip_ram">
+                <ImageView android:layout_width="16dp" android:layout_height="16dp" android:contentDescription="@null" android:src="@drawable/ic_w_ram" android:layout_gravity="center" />
+            </FrameLayout>
+            <ProgressBar style="?android:attr/progressBarStyleHorizontal" android:id="@+id/p_ram" android:layout_height="7dp" android:max="100" android:progress="0" android:progressDrawable="@drawable/widget_bar_ram" android:layout_width="0dp" android:layout_weight="1" android:layout_marginStart="9dp" />
+            <TextView android:ellipsize="end" android:includeFontPadding="false" android:text="–" android:textColor="#FFFFFFFF" android:textSize="14sp" android:textStyle="bold" android:singleLine="true" android:layout_width="32dp" android:layout_height="wrap_content" android:id="@+id/s_ram" android:gravity="end" />
+        </LinearLayout>
+        <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center_vertical">
+            <FrameLayout android:layout_width="26dp" android:layout_height="26dp" android:background="@drawable/widget_chip_gpu">
+                <ImageView android:layout_width="16dp" android:layout_height="16dp" android:contentDescription="@null" android:src="@drawable/ic_w_gpu" android:layout_gravity="center" />
+            </FrameLayout>
+            <ProgressBar style="?android:attr/progressBarStyleHorizontal" android:id="@+id/p_gpu" android:layout_height="7dp" android:max="100" android:progress="0" android:progressDrawable="@drawable/widget_bar_gpu" android:layout_width="0dp" android:layout_weight="1" android:layout_marginStart="9dp" />
+            <TextView android:ellipsize="end" android:includeFontPadding="false" android:text="–" android:textColor="#FFFFFFFF" android:textSize="14sp" android:textStyle="bold" android:singleLine="true" android:layout_width="32dp" android:layout_height="wrap_content" android:id="@+id/s_gpu" android:gravity="end" />
+        </LinearLayout>
+        <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center_vertical">
+            <FrameLayout android:layout_width="26dp" android:layout_height="26dp" android:background="@drawable/widget_chip_bat">
+                <ImageView android:layout_width="16dp" android:layout_height="16dp" android:contentDescription="@null" android:src="@drawable/ic_w_bat" android:layout_gravity="center" />
+            </FrameLayout>
+            <ProgressBar style="?android:attr/progressBarStyleHorizontal" android:id="@+id/p_bat" android:layout_height="7dp" android:max="100" android:progress="0" android:progressDrawable="@drawable/widget_bar_bat" android:layout_width="0dp" android:layout_weight="1" android:layout_marginStart="9dp" />
+            <TextView android:ellipsize="end" android:includeFontPadding="false" android:text="–" android:textColor="#FFFFFFFF" android:textSize="14sp" android:textStyle="bold" android:singleLine="true" android:layout_width="32dp" android:layout_height="wrap_content" android:id="@+id/s_bat" android:gravity="end" />
+        </LinearLayout>
+    </LinearLayout>
+    <LinearLayout android:orientation="vertical" android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/w_off" android:visibility="gone">
+        <LinearLayout android:orientation="vertical" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center">
+            <FrameLayout android:layout_width="42dp" android:layout_height="42dp" android:background="@drawable/widget_off_icon">
+                <ImageView android:layout_width="23dp" android:layout_height="23dp" android:contentDescription="@null" android:src="@drawable/ic_w_off" android:layout_gravity="center" />
+            </FrameLayout>
+            <TextView android:ellipsize="end" android:includeFontPadding="false" android:text="PC apagado o sin conexión" android:textColor="#FFFFFFFF" android:textSize="14sp" android:textStyle="bold" android:maxLines="2" android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/o_title" android:gravity="center" android:layout_marginTop="9dp" />
+        </LinearLayout>
+        <TextView android:ellipsize="end" android:includeFontPadding="false" android:text="Reintentar" android:textColor="#FF1A0F3D" android:textSize="13sp" android:textStyle="bold" android:singleLine="true" android:layout_width="match_parent" android:layout_height="36dp" android:id="@+id/o_go" android:background="@drawable/widget_go" android:gravity="center" />
+    </LinearLayout>
+</FrameLayout>

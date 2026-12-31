@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_root" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/widget_bg_b" android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingTop="16dp" android:paddingBottom="16dp">
+    <LinearLayout android:orientation="vertical" android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/w_on">
+        <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+            <ImageView android:layout_width="8dp" android:layout_height="8dp" android:contentDescription="@null" android:src="@drawable/widget_dot_ok" android:layout_marginEnd="8dp" />
+            <TextView android:ellipsize="end" android:includeFontPadding="false" android:text="Música del PC" android:textColor="#FFB4B4C6" android:textSize="12.5sp" android:singleLine="true" android:layout_width="0dp" android:layout_height="wrap_content" android:id="@+id/w_status" android:layout_weight="1" />
+            <TextView android:ellipsize="end" android:includeFontPadding="false" android:text="" android:textColor="#FFB4B4C6" android:textSize="12.5sp" android:singleLine="true" android:layout_width="wrap_content" android:layout_height="wrap_content" android:id="@+id/w_vol" android:layout_marginStart="8dp" />
+        </LinearLayout>
+        <ImageView android:layout_width="match_parent" android:layout_height="0dp" android:contentDescription="@null" android:src="@drawable/ic_w_art" android:id="@+id/w_art" android:layout_weight="1" android:layout_marginTop="12dp" android:scaleType="fitCenter" />
+        <TextView android:ellipsize="end" android:includeFontPadding="false" android:text="Nada sonando" android:textColor="#FFFFFFFF" android:textSize="19sp" android:textStyle="bold" android:singleLine="true" android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/w_title" android:gravity="center" android:layout_marginTop="11dp" />
+        <TextView android:ellipsize="end" android:includeFontPadding="false" android:text="" android:textColor="#FFB4B4C6" android:textSize="13sp" android:singleLine="true" android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/w_artist" android:gravity="center" android:layout_marginTop="3dp" />
+        <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:gravity="center_vertical">
+            <FrameLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1">
+                <ImageButton android:id="@+id/w_minus" android:layout_width="40dp" android:layout_height="40dp" android:background="@drawable/widget_btn_vol" android:contentDescription="Bajar el volumen" android:padding="12dp" android:scaleType="fitCenter" android:src="@drawable/ic_w_minus" android:layout_gravity="center" />
+            </FrameLayout>
+            <FrameLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1">
+                <ImageButton android:id="@+id/w_prev" android:layout_width="40dp" android:layout_height="40dp" android:background="@drawable/widget_btn" android:contentDescription="Anterior" android:padding="11dp" android:scaleType="fitCenter" android:src="@drawable/ic_w_prev" android:layout_gravity="center" />
+            </FrameLayout>
+            <FrameLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1.9">
+                <ImageButton android:id="@+id/w_play" android:layout_width="84dp" android:layout_height="50dp" android:background="@drawable/widget_btn_pill" android:contentDescription="Reproducir o pausar" android:padding="15dp" android:scaleType="fitCenter" android:src="@drawable/ic_w_play_d" android:layout_gravity="center" />
+            </FrameLayout>
+            <FrameLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1">
+                <ImageButton android:id="@+id/w_next" android:layout_width="40dp" android:layout_height="40dp" android:background="@drawable/widget_btn" android:contentDescription="Siguiente" android:padding="11dp" android:scaleType="fitCenter" android:src="@drawable/ic_w_next" android:layout_gravity="center" />
+            </FrameLayout>
+            <FrameLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1">
+                <ImageButton android:id="@+id/w_plus" android:layout_width="40dp" android:layout_height="40dp" android:background="@drawable/widget_btn_vol" android:contentDescription="Subir el volumen" android:padding="12dp" android:scaleType="fitCenter" android:src="@drawable/ic_w_plus" android:layout_gravity="center" />
+            </FrameLayout>
+        </LinearLayout>
+    </LinearLayout>
+    <LinearLayout android:orientation="vertical" android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/w_off" android:visibility="gone">
+        <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+            <ImageView android:layout_width="8dp" android:layout_height="8dp" android:contentDescription="@null" android:src="@drawable/widget_dot_off" android:layout_marginEnd="8dp" />
+            <TextView android:ellipsize="end" android:includeFontPadding="false" android:text="Boya" android:textColor="#FFFFFFFF" android:textSize="13.5sp" android:textStyle="bold" android:singleLine="true" android:layout_width="wrap_content" android:layout_height="wrap_content" android:id="@+id/o_name" />
+        </LinearLayout>
+        <LinearLayout android:orientation="vertical" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center">
+            <FrameLayout android:layout_width="64dp" android:layout_height="64dp" android:background="@drawable/widget_off_icon">
+                <ImageView android:layout_width="34dp" android:layout_height="34dp" android:contentDescription="@null" android:src="@drawable/ic_w_off" android:layout_gravity="center" />
+            </FrameLayout>
+            <TextView android:ellipsize="end" android:includeFontPadding="false" android:text="PC apagado o sin conexión" android:textColor="#FFFFFFFF" android:textSize="17sp" android:textStyle="bold" android:maxLines="2" android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/o_title" android:gravity="center" android:layout_marginTop="14dp" />
+            <TextView android:ellipsize="end" android:includeFontPadding="false" android:text="" android:textColor="#FFB4B4C6" android:textSize="13sp" android:maxLines="2" android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/o_sub" android:gravity="center" android:layout_marginTop="5dp" />
+        </LinearLayout>
+        <TextView android:ellipsize="end" android:includeFontPadding="false" android:text="Reintentar" android:textColor="#FF1A0F3D" android:textSize="13sp" android:textStyle="bold" android:singleLine="true" android:layout_width="match_parent" android:layout_height="42dp" android:id="@+id/o_go" android:background="@drawable/widget_go" android:gravity="center" />
+    </LinearLayout>
+</FrameLayout>
